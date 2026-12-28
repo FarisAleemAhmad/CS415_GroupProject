@@ -1,0 +1,102 @@
+\section{Theoretical Design Decisions}
+\label{sec:design}
+
+\subsection{Dataset and Preprocessing}
+We use the Amazon Fine Food Reviews dataset~\cite{amazonfinefoods}, which contains 568{,}454 reviews with star ratings from 1 to 5. Only the review text and the star rating are used as model input and target. Preprocessing consists of three steps: (i)~rows with missing or empty text or an invalid score are removed (none were found in this dataset); (ii)~HTML tags are stripped and whitespace is normalized; (iii)~reviews with identical text are removed, keeping the first occurrence. The last step removes 175{,}319 reviews (30.8\%), leaving 393{,}135. We do this to avoid two problems: duplicated reviews inflate test scores when copies end up in different splits, and models can memorize repeated text instead of learning rating cues. Ratings are mapped to labels $0,\dots,4$ for training and mapped back to $1,\dots,5$ for evaluation.
+
+\subsection{Data Splitting}
+The cleaned data is split into training, validation and test sets by product ID, so that all reviews of a product appear in only one split. A random split at the review level would put reviews of the same product (which share vocabulary, product names and similar opinions) in both training and test data, and that would overestimate how well the models generalize. Products are shuffled with a fixed seed (42) and assigned in order until the training set holds about 80\% of the reviews, the validation set the next 10\%, and the test set the final 10\%. The code verifies that no product occurs in two splits. Table~\ref{tab:splits} gives the resulting sizes. The splits are fixed and shared by all settings, losses and random seeds.
+
+\subsection{TextCNN}
+\label{sec:textcnn}
+The first architecture follows Kim~\cite{kim2014}. Reviews are lowercased and split into word and punctuation tokens with a simple regular expression. The vocabulary contains the 50{,}000 most frequent training-set tokens that occur at least twice, plus padding and unknown tokens. Reviews are truncated or padded to 256 tokens, which holds the full review for 96.0\% of them (measured on a random sample of 30{,}000 training reviews; 95th percentile: 237 tokens).
+
+Each token is mapped to a 300-dimensional GloVe vector~\cite{pennington2014} (840B-token release). 42{,}312 of the 50{,}002 vocabulary entries (84.6\%) have a GloVe vector; the others receive a small random vector. The embeddings are \emph{kept fixed} during training, as stated in the project proposal. This keeps the number of trainable parameters small, avoids overfitting the embeddings to frequent review-specific words, and keeps the comparison between losses on the convolutional and classification layers.
+
+The embedded sequence passes through three parallel one-dimensional convolutions with filter widths 3, 4 and 5 (100 filters each, ReLU activation), so that each filter detects a pattern over 3--5 consecutive tokens. Max-over-time pooling keeps the strongest response of each filter. The 300 pooled features are concatenated, passed through dropout ($p=0.5$) and a linear layer with five outputs. Filter widths, filter count and dropout rate are the defaults of Kim~\cite{kim2014}; Zhang and Wallace~\cite{zhangwallace2017} analyze how sensitive such one-layer CNNs are to these settings. We do not tune them, because the goal is to compare losses, not to maximize TextCNN accuracy. The model is trained with AdamW (learning rate $10^{-3}$, batch size 64) for six epochs in the fixed-settings experiment; Section~\ref{sec:protocol} describes the tuned version.
+
+\subsection{DistilBERT}
+\label{sec:distilbert}
+The second architecture is DistilBERT~\cite{sanh2019} (\texttt{distilbert-base-uncased}), a pretrained Transformer encoder obtained from BERT~\cite{devlin2019} by knowledge distillation. We chose it over BERT-base because it has about 40\% fewer parameters and runs considerably faster, which matters on a single 8\,GB laptop GPU. Its pretrained representations are context-dependent, in contrast to the static GloVe vectors of TextCNN, so the two architectures differ strongly in how they represent text.
+
+The final hidden state of the first token (\texttt{[CLS]}) is passed through dropout ($p=0.1$) and a linear layer with five outputs. All pretrained weights and the new layer are fine-tuned together, so the representation can adapt to rating prediction. Inputs are truncated to 256 word pieces, which holds the full review for 94.2\% of reviews (same sample; 95th percentile: 273 word pieces), and each mini-batch is padded only to the length of its longest review (dynamic padding), which reduced training time by about one third in our pilot. We use AdamW (learning rate $3\times10^{-5}$, batch size 32) with mixed-precision arithmetic and no warm-up or learning-rate schedule.
+
+Fine-tuning is expensive: one epoch on 100{,}000 reviews took 20--30 minutes on our laptop GPU and about 51 minutes on the Apple M3 Pro. We therefore fine-tune on a fixed random subset of 100{,}000 training reviews for two epochs. The subset is the same for all losses and seeds, and the validation and test sets are used in full. This is a compute trade-off and not a methodological choice; the TextCNN models, which are cheap, use the full training set.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{workflow.pdf}
+\caption{Each review goes through one of the two models. Within a model only the training loss changes.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Loss Functions}
+\label{sec:losses}
+Let $z\in\mathbb{R}^5$ be the model output for a review with true label $y\in\{0,\dots,4\}$, and let $\hat{p}=\mathrm{softmax}(z)$. All three losses use the same softmax output, so the models differ only in the training objective.
+
+\subsubsection{Cross entropy (CE)}
+\begin{equation}
+\mathcal{L}_{\mathrm{CE}} = -\log \hat{p}_y .
+\end{equation}
+CE rewards probability on the correct class but treats all wrong classes alike: predicting 5 stars for a 1-star review costs the same as predicting 2 stars.
+
+\subsubsection{Ordinal Log Loss (OLL)}
+\begin{equation}
+\mathcal{L}_{\mathrm{OLL}} = -\sum_{k\ne y} |k-y|^{\alpha}\,\log\!\left(1-\hat{p}_k\right),
+\end{equation}
+as defined by Castagnos et al.~\cite{castagnos2022} and restated by Kasa et al.~\cite{kasa2024}. Every class $k$ other than the true class contributes a penalty that grows when $\hat{p}_k$ is large and is multiplied by its distance $|k-y|^\alpha$ from the true class. Probability mass placed far from the true rating is therefore punished more than mass placed on a neighboring rating. The term vanishes when the prediction matches the one-hot target. We use $\alpha=1$, so that the penalty is proportional to the rating distance, matching the absolute-error view of our MAE metric.
+
+\subsubsection{Multitask Log Loss (MLL)}
+\begin{equation}
+\mathcal{L}_{\mathrm{MLL}} = \lambda\,\mathcal{L}_{\mathrm{CE}} + (1-\lambda)\,\mathcal{L}_{\mathrm{OLL}},\qquad \lambda\in[0,1],
+\end{equation}
+the weighted combination proposed by Kasa et al.~\cite{kasa2024}. CE keeps the gradient focused on the correct class, which should preserve exact-match performance, while OLL adds the distance-aware penalty. The paper leaves $\lambda$ as a hyperparameter. We use $\lambda=0.5$ in the fixed-settings experiment and tune it on the validation set for TextCNN.
+
+\subsubsection{Class-weighted CE (WCE)}
+As a control we also train with cross entropy in which a review with label $y$ gets the weight $n/(5n_y)$, where $n$ is the number of training reviews and $n_y$ the number with label $y$. WCE corrects the class imbalance but knows nothing about the order of the ratings. If it gave the same gains as OLL and MLL, the ordinal term would not be the reason for them.
+
+All losses were implemented from these formulas and checked on hand-made logits: CE gives the same loss for a prediction one star off and four stars off, whereas OLL and MLL give a much larger loss for the second.
+
+\subsection{Evaluation Metrics}
+\label{sec:metrics}
+Let $y_i$ and $\hat{y}_i$ be the true and predicted ratings of review $i$ in the test set of size $N$, and let the predicted rating be the class with the highest probability, unless we say otherwise. We report
+\begin{align}
+\text{Accuracy} &= \tfrac{1}{N}\textstyle\sum_i \mathbb{1}[\hat{y}_i=y_i],\\
+\text{MAE} &= \tfrac{1}{N}\textstyle\sum_i |\hat{y}_i-y_i|,\\
+\text{Large error rate} &= \tfrac{1}{N}\textstyle\sum_i \mathbb{1}[\,|\hat{y}_i-y_i|\ge 2\,],
+\end{align}
+and Macro F1, the unweighted mean of the five per-class F1 scores. Accuracy measures exact classification. Macro F1 gives equal weight to rare and frequent ratings, which is needed because about 64\% of the reviews are 5-star. MAE and the large error rate measure how far the errors are, in line with the recommendation of the ordinal-evaluation literature~\cite{gaudette2009,chen2021}. We also compare the training times on the same hardware.
+
+\subsection{Experimental Protocol}
+\label{sec:protocol}
+Fig.~\ref{fig:workflow} shows the setup. Within an architecture, the data splits, model structure, optimizer and training budget are the same for all losses. After each epoch the model is evaluated on the validation set, and the checkpoint with the best validation Macro F1 is kept and used for the test set. We run two experiments.
+
+\subsubsection{Fixed settings, both architectures}
+Every loss uses the settings given above, with $\alpha=1$ and $\lambda=0.5$, and every setting is run with three seeds (0, 1, 2). With four losses and two architectures this gives 24 runs.
+
+\subsubsection{Tuned settings, TextCNN}
+Here every loss gets the same tuning budget of six trials with seed 0, listed in Table~\ref{tab:grid}. Training runs for up to 15 epochs and stops after three epochs without a better validation Macro F1. The best of the six trials is chosen by validation Macro F1 and repeated with seeds 1 and 2. Test results were computed only for the four chosen settings, after the choice was final. We did not tune DistilBERT, because the additional runs would have taken about 17 more hours of training. This is a deviation from our proposal, which planned tuning for both architectures.
+
+\begin{table}[t]
+\caption{Tuning trials for TextCNN: six per loss, 24 in total. The chosen values are in bold.}
+\label{tab:grid}
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Loss & Learning rate & Second parameter \\
+\midrule
+CE & $\mathbf{5{\cdot}10^{-4}}$, $10^{-3}$, $2{\cdot}10^{-3}$ & weight decay \textbf{0.01}, 0.1 \\
+WCE & $\mathbf{5{\cdot}10^{-4}}$, $10^{-3}$, $2{\cdot}10^{-3}$ & weight decay \textbf{0.01}, 0.1 \\
+OLL & $\mathbf{5{\cdot}10^{-4}}$, $10^{-3}$, $2{\cdot}10^{-3}$ & $\alpha\in\{\mathbf{1},2\}$ \\
+MLL & $\mathbf{5{\cdot}10^{-4}}$, $10^{-3}$ & $\lambda\in\{\mathbf{0.25},0.5,0.75\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Uncertainty}
+We report the mean and the sample standard deviation over the seeds. For differences to CE we also give 95\% bootstrap intervals from 10{,}000 resamples. Whole products are resampled, not single reviews, because reviews of the same product are not independent; every resample uses the same products for both losses. These intervals cover the choice of test products. They do not cover the variation between training runs, which the standard deviations show.
+
+\subsection{Success Criteria}
+\label{sec:criteria}
+Following the proposal, an ordinal loss counts as successful in an architecture if, relative to cross entropy and using the average test result over the seeds, it (i)~reduces MAE by at least 3\%, (ii)~reduces the large error rate by at least 5\%, and (iii)~lowers Macro F1 by no more than 0.01. We report the findings whether or not the targets are reached.

@@ -7,6 +7,9 @@ once tuning has started. If one has to change, note the date and the reason here
 Ideas taken from the teammates' version are re-implemented here; none of their numbers are reused,
 because their data split is different.
 
+**Change on 2026-12-28:** Efe's later runs (`fixed_settings/`) use this repository's exact split and settings, so the
+final report uses them. DistilBERT was not tuned.
+
 ## Fixed rules
 
 | Topic | Rule |
@@ -66,20 +69,22 @@ DistilBERT: 4 trials per loss. The entries marked * were already run for the pro
 ### Phase 3: runs
 - [x] TextCNN tuning, then seeds 1 and 2 (2026-12-28, 32 runs, test set not used).
       Every loss chose the lowest learning rate of the grid (5e-4), so a lower one might be better.
-- [ ] Decide the DistilBERT budget (see below), then tuning, then seeds 1 and 2
+- [x] DistilBERT: three seeds at fixed settings, from Efe's branch (`fixed_settings/`). Tuning was dropped on
+      2026-12-28 to avoid about 17 hours of training; the report states this as a limitation.
 
 ### Phase 4: evaluation and report
-- [ ] Test evaluation, 3-seed tables, success check, bootstrap intervals
-- [ ] Error analysis: mixed opinions, negation, short and long reviews
-- [ ] Add Wang & Manning (2012) and Gutierrez et al. (2016) to related work *(teammates' references)*
-- [ ] Mention in the limitations that identical reviews with conflicting ratings were kept once
-- [ ] Final report
+- [x] Test evaluation of the tuned TextCNN (2026-12-28), 3-seed tables, success check, bootstrap intervals
+- [x] Error analysis: low ratings, review length, contrast words, negation, examples
+- [x] Wang & Manning (2012) and Gutierrez et al. (2016) in related work
+- [x] Limitation about identical reviews with conflicting ratings
+- [x] Final report text and slides in `final/`
+- [ ] Compile the report in Overleaf and review it as a group
 
 Optional, only if time is left: one other product category (All Beauty), without retraining.
 
 ## Compute
 
-Where the runs happen is not decided. Only the DistilBERT budget depends on it; everything else stays the same.
+Estimates made before the runs. The DistilBERT rows were not run.
 
 | Work | Runs | Estimate on the RTX 3070 Ti laptop |
 |---|---|---|
@@ -96,5 +101,3 @@ three existing runs could not be reused.
 
 ## Open points
 - Deadline and guidelines of the final report
-- Teammates agree on this repository as the base
-- DistilBERT budget: 100k or all training reviews

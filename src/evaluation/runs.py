@@ -1,8 +1,10 @@
 """Find finished runs and load their saved predictions. Shared by all analysis scripts.
 
-Two ways to say which runs to use:
+Three ways to say which runs to use:
     --tag _v2                                    results/runs/<model>_<loss>_s*_v2 (progress report)
-    --selected results/tuning/selected.json      the chosen settings with all their seeds (final)
+    --selected results/tuning/selected.json      the chosen settings with all their seeds (tuned)
+    --fixed                                      progress report settings with three seeds: seed 0 from
+                                                 results/runs, the rest from fixed_settings/results/runs
 """
 import json
 from pathlib import Path
@@ -18,10 +20,15 @@ def add_run_args(ap):
     ap.add_argument("--runs", default="results/runs")
     ap.add_argument("--tag", default="_v2")
     ap.add_argument("--selected", default=None, help="selected.json from src.tune; replaces --runs/--tag")
+    ap.add_argument("--fixed", action="store_true", help="three-seed runs at the progress report settings")
 
 
 def run_dirs(args) -> dict:
     """{(model, loss): [run folders in seed order]}"""
+    if getattr(args, "fixed", False):
+        new = "fixed_settings/results/runs/{}_{}_s{}_mps"
+        return {(m, l): [Path(f"results/runs/{m}_{l}_s0_v2" if s == 0 and l != "wce" else new.format(m, l, s))
+                         for s in range(3)] for m, _ in MODELS for l, _ in LOSSES}
     if args.selected:
         sel = json.loads(Path(args.selected).read_text())
         return {(m, l): [Path(d) for d in sel[m][l]["runs"]]
@@ -32,7 +39,7 @@ def run_dirs(args) -> dict:
 def load_runs(args, split="test") -> dict:
     """{(model, loss): [{"meta", "y", "p", "probs"}, ...]} for complete runs with saved predictions.
 
-    With --selected a missing run is an error, because a mean over fewer seeds would go unnoticed.
+    With --selected or --fixed a missing run is an error, because a mean over fewer seeds would go unnoticed.
     """
     out = {}
     for key, dirs in run_dirs(args).items():
@@ -40,7 +47,7 @@ def load_runs(args, split="test") -> dict:
             mp, pp = d / "metrics.json", d / f"{split}_preds.npz"
             meta = json.loads(mp.read_text()) if mp.exists() else {}
             if meta.get("status") != "complete" or not pp.exists():
-                if args.selected:
+                if args.selected or getattr(args, "fixed", False):
                     raise SystemExit(f"{d} has no finished {split} predictions")
                 continue
             z = np.load(pp)

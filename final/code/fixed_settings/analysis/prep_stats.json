@@ -1,0 +1,50 @@
+{
+  "raw_rows": 568454,
+  "after_missing_removed": 568454,
+  "after_duplicates_removed": 393135,
+  "seed": 42,
+  "splits": {
+    "test": {
+      "reviews": 39460,
+      "products": 6962,
+      "rating_dist": {
+        "1": 0.0982,
+        "2": 0.0529,
+        "3": 0.0745,
+        "4": 0.1379,
+        "5": 0.6364
+      },
+      "mean_words": 77.4,
+      "median_words": 55.0,
+      "p95_words": 205.0
+    },
+    "train": {
+      "reviews": 314504,
+      "products": 54104,
+      "rating_dist": {
+        "1": 0.0906,
+        "2": 0.0528,
+        "3": 0.0756,
+        "4": 0.1431,
+        "5": 0.638
+      },
+      "mean_words": 79.5,
+      "median_words": 57.0,
+      "p95_words": 214.0
+    },
+    "val": {
+      "reviews": 39171,
+      "products": 6428,
+      "rating_dist": {
+        "1": 0.098,
+        "2": 0.0534,
+        "3": 0.077,
+        "4": 0.141,
+        "5": 0.6306
+      },
+      "mean_words": 78.8,
+      "median_words": 56.0,
+      "p95_words": 210.0
+    }
+  }
+}

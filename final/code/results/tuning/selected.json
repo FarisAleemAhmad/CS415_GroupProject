@@ -1,0 +1,56 @@
+{
+  "textcnn": {
+    "ce": {
+      "settings": {
+        "lr": 0.0005,
+        "weight_decay": 0.01
+      },
+      "best_epoch": 10,
+      "val_macro_f1": 0.5229102052346531,
+      "runs": [
+        "results/tuning/textcnn_ce_s0_lr0.0005_wd0.01",
+        "results/final/textcnn_ce_s1",
+        "results/final/textcnn_ce_s2"
+      ]
+    },
+    "wce": {
+      "settings": {
+        "lr": 0.0005,
+        "weight_decay": 0.01
+      },
+      "best_epoch": 8,
+      "val_macro_f1": 0.5389399321526146,
+      "runs": [
+        "results/tuning/textcnn_wce_s0_lr0.0005_wd0.01",
+        "results/final/textcnn_wce_s1",
+        "results/final/textcnn_wce_s2"
+      ]
+    },
+    "oll": {
+      "settings": {
+        "lr": 0.0005,
+        "alpha": 1
+      },
+      "best_epoch": 10,
+      "val_macro_f1": 0.5277444770482698,
+      "runs": [
+        "results/tuning/textcnn_oll_s0_lr0.0005_a1",
+        "results/final/textcnn_oll_s1",
+        "results/final/textcnn_oll_s2"
+      ]
+    },
+    "mll": {
+      "settings": {
+        "lr": 0.0005,
+        "lam": 0.25
+      },
+      "best_epoch": 10,
+      "val_macro_f1": 0.5385334205464798,
+      "runs": [
+        "results/tuning/textcnn_mll_s0_lr0.0005_lam0.25",
+        "results/final/textcnn_mll_s1",
+        "results/final/textcnn_mll_s2"
+      ]
+    }
+  }
+}

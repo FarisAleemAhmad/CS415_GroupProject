@@ -19,6 +19,12 @@ Available in expressions (percentages are 0-100, ratings are 1-5, values are mea
     conf(model, loss, t, p)         share of true t-star reviews predicted as p stars
     off(model, loss, k)             share of reviews that are off by exactly k stars
     base(name, metric)              baseline: majority, tfidf_unweighted, tfidf_balanced
+    med(model, loss, metric)        metric value when predicting the median rating
+    seed(model, loss, s, metric)    metric value of one seed
+    far(model, loss, t)             share of true t-star reviews that are off by two or more stars
+
+With --final the text of the final report is checked: the functions above use the three-seed runs at
+fixed settings, and the same names with a "t" in front (tv, trel, tmed, ...) use the tuned runs.
 """
 import argparse
 import json
@@ -27,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.evaluation.median_decoding import median_decode
 from src.evaluation.metrics import compute_metrics
 from src.evaluation.runs import METRICS, add_run_args, load_runs
 
@@ -54,6 +61,10 @@ def namespace(runs, baselines):
             "rel": lambda m, l, k: 100 * (v(m, l, k) / v(m, "ce", k) - 1),
             "pred": lambda m, l, k: mean(m, l, lambda y, p: (p == k - 1).mean()),
             "conf": lambda m, l, t, q: mean(m, l, lambda y, p: (p[y == t - 1] == q - 1).mean()),
+            "med": lambda m, l, k: float(np.mean([compute_metrics(r["y"], median_decode(r["probs"]))[k]
+                                                  for r in runs[(m, l)]])),
+            "seed": lambda m, l, i, k: compute_metrics(runs[(m, l)][i]["y"], runs[(m, l)][i]["p"])[k],
+            "far": lambda m, l, t: mean(m, l, lambda y, p: (np.abs(p[y == t - 1].astype(int) - t + 1) >= 2).mean()),
             "off": lambda m, l, k: mean(m, l, lambda y, p: (np.abs(y.astype(int) - p.astype(int)) == k).mean())}
 
 
@@ -64,14 +75,27 @@ def squeeze(s):
 def main():
     ap = argparse.ArgumentParser()
     add_run_args(ap)
-    ap.add_argument("--claims", default="report/claims.txt")
-    ap.add_argument("--report", default="report")
+    ap.add_argument("--claims", default=None, help="default: claims.txt in the report folder")
+    ap.add_argument("--report", default=None, help="default: report, or the final report with --final")
+    ap.add_argument("--final", action="store_true")
     ap.add_argument("--baselines", default="results/baselines/baselines.json")
     ap.add_argument("--uncovered", action="store_true")
     args = ap.parse_args()
 
-    ns = namespace(load_runs(args), json.loads(Path(args.baselines).read_text()))
-    files = {p.name: squeeze(p.read_text(encoding="utf8")) for p in sorted((Path(args.report) / "sections").glob("*.tex"))}
+    if args.report is None:
+        from src.evaluation.final_report import report_dir
+        args.report = report_dir() if args.final else "report"
+    args.claims = args.claims or f"{args.report}/claims.txt"
+
+    baselines = json.loads(Path(args.baselines).read_text())
+    if args.final:
+        from src.evaluation.final_report import fixed_runs, tuned_runs
+        ns = namespace(fixed_runs(), baselines)
+        ns.update({"t" + k: f for k, f in namespace(tuned_runs(), baselines).items() if callable(f)})
+    else:
+        ns = namespace(load_runs(args), baselines)
+    files = {p.name: squeeze(p.read_text(encoding="utf8"))
+             for p in [Path(args.report) / "main.tex", *sorted((Path(args.report) / "sections").glob("*.tex"))]}
     covered = {n: np.zeros(len(t), bool) for n, t in files.items()}
 
     lines = [squeeze(l.strip()) for l in Path(args.claims).read_text(encoding="utf8").splitlines()]

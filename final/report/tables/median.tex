@@ -1,0 +1,18 @@
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{2}{c}{MAE} & \multicolumn{2}{c}{Large err. (\%)} & \multicolumn{2}{c}{Macro F1} \\
+Model & Loss & Top & Med. & Top & Med. & Top & Med. \\
+\midrule
+TextCNN, fixed & CE & 0.396 & 0.368 & 8.30 & 6.76 & 0.502 & 0.517 \\
+ & OLL & 0.374 & 0.375 & 6.81 & 6.38 & 0.505 & 0.500 \\
+ & MLL & 0.380 & 0.365 & 7.55 & 6.46 & 0.511 & 0.509 \\
+\midrule
+TextCNN, tuned & CE & 0.375 & 0.359 & 7.45 & 6.17 & 0.517 & 0.531 \\
+ & OLL & 0.360 & 0.362 & 6.13 & 5.85 & 0.524 & 0.517 \\
+ & MLL & 0.359 & 0.359 & 6.27 & 5.73 & 0.535 & 0.529 \\
+\midrule
+DistilBERT, fixed & CE & 0.311 & 0.304 & 5.31 & 4.70 & 0.567 & 0.574 \\
+ & OLL & 0.313 & 0.313 & 4.98 & 4.75 & 0.558 & 0.557 \\
+ & MLL & 0.312 & 0.311 & 5.19 & 4.70 & 0.569 & 0.567 \\
+\bottomrule
+\end{tabular}

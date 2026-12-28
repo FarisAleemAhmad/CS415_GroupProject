@@ -1,0 +1,11 @@
+.DS_Store
+.venv/
+cache/
+data/
+figures/
+assets/vocab.json
+assets/embedding.npy
+logs/
+.mac.lock
+PAUSE
+*.tmp

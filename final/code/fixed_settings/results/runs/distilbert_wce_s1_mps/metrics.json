@@ -1,0 +1,67 @@
+{
+  "name": "distilbert_wce_s1_mps",
+  "args": {
+    "model": "distilbert",
+    "loss": "wce",
+    "seed": 1,
+    "epochs": 2,
+    "batch_size": 32,
+    "micro": 32,
+    "lr": 3e-05,
+    "max_len": 256,
+    "vocab_size": 50000,
+    "alpha": 1.0,
+    "lam": 0.5,
+    "limit": 100000,
+    "subset_seed": 0,
+    "hashes": [
+      "d21a054ca65e3a9a30616442e88200c139d8538aa0f4f0cbfa80a17564e4aaf4",
+      "8e8dcf0d15ffdf8a1972919f7b831535d892fd911f908be6b1713dd2842e5cef",
+      "f8de53049b6d78318bf1554b3abef7b9fa747e11cfc679f13ddf60b69b1be2d6"
+    ],
+    "precision": "bf16_amp",
+    "device": "mps",
+    "torch": "2.13.0",
+    "tag": "_mps",
+    "prediction": "argmax",
+    "hardware": "Apple M3 Pro"
+  },
+  "started": "2026-12-27 13:46:26",
+  "torch": "2.13.0",
+  "gpu": "mps",
+  "peak_gpu_mem_gb": null,
+  "n_train": 100000,
+  "n_val": 39171,
+  "n_test": 39460,
+  "best_epoch": 2,
+  "status": "complete",
+  "history": [
+    {
+      "epoch": 1,
+      "epoch_time_s": 3086.643957602384,
+      "train_loss": 1.025473273859024,
+      "val_accuracy": 0.6943402006586505,
+      "val_macro_f1": 0.5593333924898959,
+      "val_mae": 0.3876337086109622,
+      "val_large_error_rate": 0.054121671644839296
+    },
+    {
+      "epoch": 2,
+      "epoch_time_s": 3051.5206400260795,
+      "train_loss": 0.842619838438034,
+      "val_accuracy": 0.7360036761890174,
+      "val_macro_f1": 0.5772522638190304,
+      "val_mae": 0.34594470399019683,
+      "val_large_error_rate": 0.052309106226545145
+    }
+  ],
+  "step": 6250,
+  "train_time_s": 6138.1645976284635,
+  "test": {
+    "accuracy": 0.7398124683223517,
+    "macro_f1": 0.5764634685657314,
+    "mae": 0.34247339077546884,
+    "large_error_rate": 0.051697921946274705
+  },
+  "finished": "2026-12-27 15:33:32"
+}

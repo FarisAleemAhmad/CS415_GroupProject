@@ -1,0 +1,141 @@
+\section{Experiments and Results}
+\label{sec:experiments}
+
+\subsection{Setup}
+The seed 0 runs of CE, OLL and MLL in the fixed-settings experiment and all tuned runs were trained on a laptop with an NVIDIA RTX 3070 Ti (8\,GB) and PyTorch 2.5.1. The other 18 fixed-settings runs (seeds 1 and 2, and all WCE runs) were trained on an Apple M3 Pro with PyTorch 2.13. TextCNN uses 32-bit precision on both machines; DistilBERT uses mixed precision, fp16 on the NVIDIA GPU and bf16 on the Mac. The data, the splits and the model and loss code are identical. The different hardware and batch order add to the variation between seeds.
+
+\subsection{Dataset Statistics}
+Table~\ref{tab:splits} lists the split sizes. The three splits have almost the same rating distribution (Fig.~\ref{fig:rating}). The data is strongly imbalanced: about 64\% of reviews have 5 stars, while 2-star reviews make up only about 5\%. Reviews are short, with a median of 57 words in the training set and a 95th percentile of 214 words.
+
+\begin{table}[t]
+\caption{Dataset split statistics after cleaning (393{,}135 reviews in total).}
+\label{tab:splits}
+\centering
+\input{tables/splits}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rating_distribution.pdf}
+\caption{Rating distribution in each split.}
+\label{fig:rating}
+\end{figure}
+
+Removing identical texts does not catch reviews that were copied with small changes. We therefore compared every validation and test review with the training set, using the overlap of five-word sequences, and flagged those with a Jaccard similarity of at least 0.85. Only 133 of the 39{,}460 test reviews were flagged. Leaving them out changes no mean MAE in Table~\ref{tab:main} by more than 0.0004 stars, so near-duplicates do not affect our conclusions.
+
+\subsection{Results with Fixed Settings}
+Table~\ref{tab:main} shows the results of the 24 fixed-settings runs together with three simple baselines: always predicting 5 stars, and a linear classifier on TF-IDF features of word unigrams and bigrams, with and without class weights. The baselines were not tuned.
+
+\begin{table*}[t]
+\caption{Test results with fixed settings (39{,}460 reviews; mean $\pm$ standard deviation over three seeds). Large errors are off by two or more stars. WCE is class-weighted cross entropy.}
+\label{tab:main}
+\centering
+\input{tables/main}
+\end{table*}
+
+\begin{table*}[t]
+\caption{Changes relative to cross entropy on the test set, with 95\% bootstrap intervals over products. The targets are an MAE change of at most $-3\%$, a large error change of at most $-5\%$ and a Macro F1 change of at least $-0.01$.}
+\label{tab:criteria}
+\centering
+\input{tables/criteria}
+\end{table*}
+
+\paragraph{TextCNN.} Both ordinal losses reduce the distance-based errors. OLL lowers the MAE from 0.396 to 0.374 and the large error rate from 8.30\% to 6.81\%; MLL reaches 0.380 and 7.55\%. Macro F1 does not drop. OLL loses 1.7 percentage points of accuracy, while MLL keeps almost all of it (74.44\% against 74.55\%). Both meet all three success criteria (Table~\ref{tab:criteria}).
+
+\paragraph{DistilBERT.} DistilBERT is better than TextCNN on every metric with CE, OLL and MLL, although it saw less than a third of the training reviews. The ordinal losses help it much less. OLL lowers the large error rate from 5.31\% to 4.98\%, but the MAE stays the same (0.311 against 0.313) and the interval of its change includes zero. MLL is close to CE on all metrics. Neither loss meets the criteria. OLL trades large errors for small ones here: errors of exactly one star rise from 17.5\% to 19.2\% (Fig.~\ref{fig:errors}), which cancels the gain in MAE.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{errors.pdf}
+\caption{Share of test reviews at each absolute error with fixed settings (mean over three seeds). Correct predictions are not shown.}
+\label{fig:errors}
+\end{figure*}
+
+\subsection{Is It Only the Class Imbalance?}
+\label{sec:wce}
+Class weights help the linear model a lot: its MAE falls from 0.456 to 0.408 and its Macro F1 rises from 0.450 to 0.528. In our progress report we therefore suspected that the ordinal losses mainly correct the bias towards 5 stars. The neural WCE runs do not support this. For TextCNN, WCE raises Macro F1 from 0.502 to 0.523, but it also raises the MAE from 0.396 to 0.454, the opposite of what OLL and MLL do. For DistilBERT it raises the MAE as well, to 0.402, although this mean is strongly affected by seed 0, whose MAE is 0.500 against 0.342 and 0.364 for the other two seeds. So on the neural models, reweighting the classes does not give the MAE gain of the ordinal losses.
+
+\subsection{Results after Tuning TextCNN}
+The fixed settings might have favored one of the losses, and in our first runs TextCNN was still improving in its last epoch. Table~\ref{tab:tuned} shows the test results after tuning each loss with the same budget.
+
+\begin{table*}[t]
+\caption{Test results of TextCNN after tuning (mean $\pm$ standard deviation over three seeds). All losses chose a learning rate of $5\cdot10^{-4}$.}
+\label{tab:tuned}
+\centering
+\input{tables/tuned}
+\end{table*}
+
+Tuning helps every loss, including the baseline: the MAE of CE falls from 0.396 to 0.375. The advantage of the ordinal losses remains. OLL lowers the MAE by 3.8\% and the large error rate by 17.7\% compared with tuned CE, and MLL by 4.2\% and 15.8\%, and both again meet all three criteria. For OLL the margin on the MAE is small, and its interval reaches up to $-2.9\%$, just short of the 3\% target. MLL is the best overall choice for TextCNN: it has the lowest MAE (0.359) and a Macro F1 of 0.535, as high as that of WCE. With $\alpha=2$, OLL reached the lowest large error rates on the validation set, but its Macro F1 fell below 0.39, so it was not chosen.
+
+\subsection{Changing the Prediction Rule Instead of the Loss}
+\label{sec:median}
+All results so far predict the most likely rating. If the goal is a low absolute error, the better choice in theory is the median of the predicted distribution, that is, the first rating at which the cumulative probability reaches one half. This needs no retraining. We added this check as a secondary analysis, and it plays no role in the success criteria.
+
+\begin{table}[t]
+\caption{Test results when predicting the most likely rating (Top) and the median rating (Med.), mean over three seeds.}
+\label{tab:median}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/median}
+\end{table}
+
+Table~\ref{tab:median} shows that the median helps the CE models the most. Tuned TextCNN with CE goes from an MAE of 0.375 to 0.359 and from 7.45\% to 6.17\% large errors, about the same as tuned OLL and MLL with the usual rule. The price is similar too: its accuracy falls from 75.05\% to 73.26\%. The ordinal losses gain little or nothing in MAE from the median. For DistilBERT, CE with the median gives the lowest MAE of all our models (0.304). A likely explanation is that CE already learns useful probabilities, but picking the most likely rating does not use the order of the ratings. An ordinal loss moves this information into the training. If only the MAE and the large error rate matter, changing the prediction rule is the cheaper way to get most of the benefit.
+
+\subsection{Error Analysis}
+\label{sec:errors}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{confusion.pdf}
+\caption{Row-normalized confusion matrices with fixed settings, in percent (rows: true rating, columns: predicted rating; mean over three seeds).}
+\label{fig:confusion}
+\end{figure*}
+
+\paragraph{Where the errors move.} Figure~\ref{fig:confusion} shows that CE sends many reviews to the majority class: TextCNN predicts 5 stars for 76.3\% of the test reviews, although only 63.6\% have 5 stars. With OLL this falls to 70.3\%. Errors of four stars drop from 2.1\% to 1.0\% of all reviews for TextCNN and from 1.1\% to 0.6\% for DistilBERT, while errors of one star become more common.
+
+\begin{table}[t]
+\caption{Low ratings with fixed settings, in percent: recall (R) and large error rate (LE) of 1-star and 2-star reviews, and the share of all reviews predicted as 5 stars.}
+\label{tab:low}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/low_ratings}
+\end{table}
+
+\paragraph{Low ratings.} Unhappy customers are the ones a shop would least like to miss, so we look at them separately (Table~\ref{tab:low}). For TextCNN, OLL finds more of the 2-star reviews (recall 38.1\% against 21.9\%) but fewer of the 1-star reviews (56.7\% against 69.7\%), because it moves predictions away from the ends of the scale. For DistilBERT, OLL makes slightly \emph{more} large errors on 1-star reviews (14.9\% against 13.9\%) and on 2-star reviews (9.8\% against 9.2\%), even though it makes fewer overall. WCE has the fewest large errors on both low ratings, but it pays for this on the far more common 5-star reviews. So an overall gain does not mean that every group of reviews gains.
+
+\paragraph{Types of reviews.} Table~\ref{tab:slices} groups the test reviews by length and by simple word patterns. Long reviews are harder than short ones for both models. Reviews with a contrast word (``but'', ``however'', ``although'', ``though''), which often mix praise and complaints, are also harder than average: the MAE of TextCNN with CE is 0.502 on them against 0.396 on all reviews. For TextCNN, OLL reduces large errors in every group. Its MAE gain is largest for short reviews and almost disappears for reviews of more than 150 words. The groups overlap and the word lists are simple, so this is only a rough picture.
+
+\begin{table*}[t]
+\caption{Errors for different types of test reviews with fixed settings (mean over three seeds).}
+\label{tab:slices}
+\centering
+\small
+\input{tables/slices}
+\end{table*}
+
+\paragraph{Examples.} Table~\ref{tab:examples} shows reviews on which the TextCNN models of seed 0 disagree. In the first four, a review with mixed opinions gets 5 stars from CE and a closer rating from OLL. The last two show the opposite, where OLL is far too low on a review that is positive overall.
+
+\begin{table*}[t]
+\caption{Test reviews with different TextCNN predictions (seed 0, fixed settings; T: true rating).}
+\label{tab:examples}
+\centering
+\small
+\begin{tabular}{p{11.5cm}cccc}
+\toprule
+Review & T & CE & OLL & MLL \\
+\midrule
+Love the flavor of this gum but the flavor just doesn't last and the gum gets tough quickly. & 2 & 5 & 3 & 5 \\
+Seemed like a great idea at first, but these hearts where mushy (overcooked) not good in salads, best in caserole or cooked dished. & 2 & 5 & 3 & 3 \\
+They taste good but they'll send you to the toilet quickly and burn you up. There's better beef jerky out there. & 3 & 5 & 4 & 3 \\
+The gum is tart and sweet for the initial chew but the flavor is almost gone in ten minutes. & 3 & 5 & 3 & 5 \\
+\midrule
+We were recommended to use this formula due to severe food allergies to my 5 month old son. His spit-ups stopped after using this and stools also became better. & 5 & 5 & 2 & 5 \\
+Hello, The slim jims came in a timely manner, as soon as I expected. Most of them were good, however, I found one of them that was uneatable. & 4 & 3 & 1 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Training Time}
+We compare training times only between runs on the same machine. On the M3 Pro (fixed settings, mean of seeds 1 and 2, including validation), CE, OLL, MLL and WCE took 11.1, 11.0, 11.0 and 10.7 minutes for TextCNN and 102.3, 101.8, 102.0 and 102.0 minutes for DistilBERT. The choice of loss has no practical effect on the training time.

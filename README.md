@@ -5,13 +5,12 @@ for TextCNN and DistilBERT on Amazon Fine Food Reviews (1-5 star prediction).
 
 Authors: Efe Han Keleş, Ege Aşan, Faris Aleem Ahmad (Sabancı University).
 
-## Fixed-setting replication
+## Final version
 
-[Review the three-seed comparison](fixed_settings/README.md) · [Report](fixed_settings/deliverables/CS415_Report.pdf) · [Slides](fixed_settings/deliverables/CS415_Presentation.pptx) · [Demo](fixed_settings/deliverables/Demo.mp4)
+The final report, slides, demo and a clean copy of the code are in [`final/`](final/README.md).
 
-This study repeats the progress-report settings and adds class-weighted CE controls.
-It reuses the six original runs and adds 18 Apple Silicon runs. The tuning pipeline
-and selected configurations described below remain separate.
+[`fixed_settings/`](fixed_settings/README.md) holds the 18 additional runs at the progress report settings, together
+with an earlier report and slides about those runs only. The final version replaces them.
 
 ## Layout
 
@@ -74,6 +73,18 @@ python -m src.evaluation.check_report       --selected results/tuning/selected.j
 ```
 
 Without `--selected` these scripts use the progress report runs.
+
+## Final report
+
+`final/` has the report (`final/report`), slides and script. Its numbers combine the three-seed runs at fixed settings
+(`--fixed`: six progress report runs plus `fixed_settings/`) with the tuned TextCNN (`--selected`):
+
+```
+python -m src.evaluation.bootstrap --fixed --out results/fixed
+python -m src.evaluation.bootstrap --selected results/tuning/selected.json --out results/tuned
+python -m src.evaluation.final_report            # tables of the report
+python -m src.evaluation.check_report --final    # numbers in the report text
+```
 
 ## Requirements
 

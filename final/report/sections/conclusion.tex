@@ -1,0 +1,12 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We asked whether rating predictions improve when a model is taught how far a wrong prediction is from the correct rating. For TextCNN the answer is yes: with fixed settings and after tuning, over three seeds each, both OLL and MLL reduce the MAE and the large error rate enough to meet the criteria we set in the proposal, without losing Macro F1. After tuning, MLL is the best choice, with 4.2\% lower MAE and 15.8\% fewer large errors than CE. For DistilBERT the answer is mostly no: OLL makes fewer large errors, but the average error does not change, and neither loss meets the criteria. Since the proposal asked for one successful combination, its target is met, but the hypothesis holds for only one of the two architectures.
+
+Two checks help to interpret this. Class-weighted CE makes the MAE of both networks worse, so the gains of the ordinal losses are not simply a correction of the class imbalance. On the other hand, predicting the median rating gives plain CE most of the same benefit without retraining. In practice, we would first try the median rule on an existing model, and use MLL for a small model like TextCNN when the most likely rating has to be used.
+
+\subsection{Limitations}
+(i)~DistilBERT was not tuned and was trained on 100{,}000 reviews for two epochs, whereas TextCNN used all 314{,}504. The two architectures are therefore compared under different budgets, and tuning might change the DistilBERT results. (ii)~All losses chose the lowest learning rate in the TextCNN grid, so an even lower one might be better. (iii)~The seeds of the fixed-settings experiment were trained on two different machines. For the comparison of WCE with CE this matters most, since seed 0 of WCE and of CE ran on different machines. (iv)~The test results of the first six runs were already known from the progress report when the tuning was planned. The tuning itself used only the validation set. (v)~Of identical reviews we kept only the first copy, even when the copies had different ratings, so some labels are ambiguous. (vi)~All reviews are about food products, and the results may not carry over to other categories~\cite{blitzer2007}.
+
+\subsection{Future Work}
+The most useful next steps are to tune DistilBERT with the same budget for each loss, to train it on all reviews, and to test the models on another product category. Since the median rule worked so well, it should also be part of any future comparison of ordinal losses.

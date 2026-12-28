@@ -1,0 +1,45 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Product Review Rating Prediction:\\
+Comparing Ordinal Loss Functions for TextCNN and DistilBERT}
+
+\author{\IEEEauthorblockN{Efe Han Kele\c{s}, Mehmet Ege A\c{s}an, Faris Aleem Ahmad}
+\IEEEauthorblockA{Computer Science and Engineering, Sabanc{\i} University\\
+CS415 Final Report, Group 8\\
+\{efe.keles, ege.asan, faris.ahmad1\}@sabanciuniv.edu}}
+
+\maketitle
+
+\begin{abstract}
+Predicting a 1--5 star rating from review text is an ordinal problem, but the usual cross-entropy (CE) loss treats a one-star and a four-star error alike. We compare CE with two ordinal losses, Ordinal Log Loss (OLL) and Multitask Log Loss (MLL), on a TextCNN with fixed GloVe vectors and a fine-tuned DistilBERT, using Amazon Fine Food Reviews split by product. With three seeds and fixed settings, OLL lowers the mean absolute error (MAE) of TextCNN by 5.5\% and its errors of two or more stars by 18.0\%, and both ordinal losses meet the success criteria of our proposal. They still do after every TextCNN loss is tuned with the same budget. On DistilBERT neither loss meets them: OLL reduces large errors by 6.2\% but leaves the MAE unchanged. Class-weighted CE raises the MAE of both networks, so correcting the class imbalance alone does not explain the gain. However, predicting the median instead of the most likely rating brings plain CE to about the same MAE as the ordinal losses, without any retraining.
+\end{abstract}
+
+\begin{IEEEkeywords}
+rating prediction, ordinal classification, TextCNN, DistilBERT, ordinal log loss
+\end{IEEEkeywords}
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/design}
+\input{sections/experiments}
+\input{sections/conclusion}
+
+\appendix[Individual Contributions]
+All three members worked on every stage and helped one another with implementation, experiments, interpretation and writing. Efe Han Kele\c{s} led data preparation, the TF-IDF baselines and the audit of similar reviews. Mehmet Ege A\c{s}an led the replication package, the training controls and the demo. Faris Aleem Ahmad led the initial six neural runs, the tuning experiment, the error analysis and the integration of the reports.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

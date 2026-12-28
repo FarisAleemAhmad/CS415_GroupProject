@@ -1,0 +1,8 @@
+pandas
+numpy
+scikit-learn
+matplotlib
+# added for the modeling stage
+torch
+transformers<5
+huggingface-hub<1.0

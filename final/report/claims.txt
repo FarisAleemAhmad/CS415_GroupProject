@@ -1,0 +1,36 @@
+# Numbers in the final report, checked by: python -m src.evaluation.check_report --final
+# v, rel, ... = three seeds at fixed settings; tv, trel, ... = tuned TextCNN. See src/evaluation/check_report.py.
+
+# Abstract
+OLL lowers the mean absolute error (MAE) of TextCNN by <<-rel(T,OLL,MAE):.1f>>\% and its errors of two or more stars by <<-rel(T,OLL,LARGE):.1f>>\%
+OLL reduces large errors by <<-rel(D,OLL,LARGE):.1f>>\% but
+
+# Fixed settings
+OLL lowers the MAE from <<v(T,CE,MAE):.3f>> to <<v(T,OLL,MAE):.3f>> and the large error rate from <<100*v(T,CE,LARGE):.2f>>\% to <<100*v(T,OLL,LARGE):.2f>>\%; MLL reaches <<v(T,MLL,MAE):.3f>> and <<100*v(T,MLL,LARGE):.2f>>\%
+OLL loses <<-100*d(T,OLL,ACC):.1f>> percentage points of accuracy
+(<<100*v(T,MLL,ACC):.2f>>\% against <<100*v(T,CE,ACC):.2f>>\%)
+OLL lowers the large error rate from <<100*v(D,CE,LARGE):.2f>>\% to <<100*v(D,OLL,LARGE):.2f>>\%, but the MAE stays the same (<<v(D,CE,MAE):.3f>> against <<v(D,OLL,MAE):.3f>>)
+errors of exactly one star rise from <<off(D,CE,1):.1f>>\% to <<off(D,OLL,1):.1f>>\%
+
+# Class imbalance
+its MAE falls from <<base('tfidf_unweighted',MAE):.3f>> to <<base('tfidf_balanced',MAE):.3f>> and its Macro F1 rises from <<base('tfidf_unweighted',F1):.3f>> to <<base('tfidf_balanced',F1):.3f>>
+WCE raises Macro F1 from <<v(T,CE,F1):.3f>> to <<v(T,WCE,F1):.3f>>, but it also raises the MAE from <<v(T,CE,MAE):.3f>> to <<v(T,WCE,MAE):.3f>>
+it raises the MAE as well, to <<v(D,WCE,MAE):.3f>>
+whose MAE is <<seed(D,WCE,0,MAE):.3f>> against <<seed(D,WCE,1,MAE):.3f>> and <<seed(D,WCE,2,MAE):.3f>> for the other two seeds
+
+# Tuning
+the MAE of CE falls from <<v(T,CE,MAE):.3f>> to <<tv(T,CE,MAE):.3f>>
+OLL lowers the MAE by <<-trel(T,OLL,MAE):.1f>>\% and the large error rate by <<-trel(T,OLL,LARGE):.1f>>\% compared with tuned CE, and MLL by <<-trel(T,MLL,MAE):.1f>>\% and <<-trel(T,MLL,LARGE):.1f>>\%
+it has the lowest MAE (<<tv(T,MLL,MAE):.3f>>) and a Macro F1 of <<tv(T,MLL,F1):.3f>>, as high as that of WCE
+with <<-trel(T,MLL,MAE):.1f>>\% lower MAE and <<-trel(T,MLL,LARGE):.1f>>\% fewer large errors than CE
+
+# Median rating
+goes from an MAE of <<tv(T,CE,MAE):.3f>> to <<tmed(T,CE,MAE):.3f>> and from <<100*tv(T,CE,LARGE):.2f>>\% to <<100*tmed(T,CE,LARGE):.2f>>\% large errors
+its accuracy falls from <<100*tv(T,CE,ACC):.2f>>\% to <<100*tmed(T,CE,ACC):.2f>>\%
+gives the lowest MAE of all our models (<<med(D,CE,MAE):.3f>>)
+
+# Error analysis
+TextCNN predicts 5 stars for <<pred(T,CE,5):.1f>>\% of the test reviews, although only <<100*base('majority',ACC):.1f>>\% have 5 stars. With OLL this falls to <<pred(T,OLL,5):.1f>>\%
+Errors of four stars drop from <<off(T,CE,4):.1f>>\% to <<off(T,OLL,4):.1f>>\% of all reviews for TextCNN and from <<off(D,CE,4):.1f>>\% to <<off(D,OLL,4):.1f>>\% for DistilBERT
+(recall <<conf(T,OLL,2,2):.1f>>\% against <<conf(T,CE,2,2):.1f>>\%) but fewer of the 1-star reviews (<<conf(T,OLL,1,1):.1f>>\% against <<conf(T,CE,1,1):.1f>>\%)
+on 1-star reviews (<<far(D,OLL,1):.1f>>\% against <<far(D,CE,1):.1f>>\%) and on 2-star reviews (<<far(D,OLL,2):.1f>>\% against <<far(D,CE,2):.1f>>\%)

@@ -2,8 +2,13 @@
 
 ## Status: work on the final version
 
-The steps and rules are in `PLAN.md`. Code changes, analysis tools and all TextCNN runs (tuning and three seeds) are
-done. Left: DistilBERT tuning and seeds, test evaluation, error analysis, final report.
+All experiments are done; the final report and slides are in `final/`. Left: compile the report in Overleaf and
+review it as a group. The final results combine two experiments:
+- **Fixed settings, three seeds, both models** (Efe's `fixed_settings/` plus the six progress report runs).
+- **Tuned TextCNN, three seeds** (below). DistilBERT was not tuned, to avoid about 17 more hours of training.
+
+On the test set both ordinal losses meet all three success criteria for TextCNN, with fixed and with tuned settings, and
+neither does for DistilBERT. All tables: `python -m src.evaluation.final_report`.
 
 ### TextCNN after tuning (validation set, mean of seeds 0, 1, 2)
 
@@ -14,7 +19,7 @@ done. Left: DistilBERT tuning and seeds, test evaluation, error analysis, final 
 | OLL | lr 5e-4, alpha 1 | 0.727 | 0.521 | 0.369 | 0.064 |
 | MLL | lr 5e-4, lambda 0.25 | 0.735 | 0.534 | 0.365 | 0.064 |
 
-- These are validation numbers from the data used to choose the settings; the tuned models have not been evaluated on test.
+- These are validation numbers from the data used to choose the settings; the test results are in `final/report/tables/tuned.tex`.
 - Compared with CE, OLL lowers the MAE by 3.8% and large errors by 17.7%, MLL by 4.8% and 16.8%; Macro F1 does not drop.
 - Class weights alone give the best Macro F1 but a 9.8% higher MAE than CE, so they do not explain the MAE gain.
 - Predicting the median rating instead of the most likely one brings plain CE to MAE 0.364 and large errors 0.063, about
