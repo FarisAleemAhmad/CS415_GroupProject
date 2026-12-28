@@ -1,15 +1,15 @@
-"""Train one setting (model x loss x seed) and evaluate on val and test.
+"""Train one setting (model x loss x seed) and evaluate it on the validation set.
 
 Examples:
   python -m src.train --model textcnn --loss oll --seed 0 --limit 20000 --epochs 2
   python -m src.train --model textcnn --loss ce --glove data/glove.840B.300d.txt
   python -m src.train --model distilbert --loss mll --seed 0
 
-Test is evaluated once, with the checkpoint that had the best validation Macro F1.
-Results are written to results/logs/<model>_<loss>_s<seed>.json
+The epoch with the best validation Macro F1 is kept. The test set is NOT touched unless
+--test is given; for the final runs use src.evaluation.evaluate_test on the saved checkpoint.
+Everything is written to <out>/<model>_<loss>_s<seed><tag>/ (metrics.json, model.pt, *_preds.npz).
 """
 import argparse
-import copy
 import json
 import random
 import time
@@ -21,17 +21,43 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from src.data.dataset import load_split
 from src.evaluation.metrics import compute_metrics
-from src.losses.losses import get_loss
+from src.losses.losses import balanced_weights, get_loss
 
 
 def set_seed(s):
     random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
 
 
-def build_textcnn(args, train_df, val_df, test_df):
+# Settings that define a run. "subset_seed", "weight_decay" and "patience" did not exist in the
+# progress report runs; the values here are what those runs effectively used.
+RUN_KEYS = ["model", "loss", "seed", "epochs", "batch_size", "lr", "max_len", "vocab_size", "alpha",
+            "lam", "limit", "eval_limit", "weight_decay", "patience", "subset_seed"]
+OLD_DEFAULTS = {"weight_decay": 0.01, "patience": None}
+
+
+def run_settings(a: dict) -> dict:
+    """The settings of a run from its saved (or requested) arguments, without irrelevant ones."""
+    a = {"subset_seed": a["seed"], **OLD_DEFAULTS, **a}
+    s = {k: a[k] for k in RUN_KEYS}
+    if s["loss"] not in ("oll", "mll"):
+        s["alpha"] = None
+    if s["loss"] != "mll":
+        s["lam"] = None
+    if s["limit"] is None and s["eval_limit"] is None:
+        s["subset_seed"] = None
+    if s["model"] != "textcnn":
+        s["vocab_size"] = None
+    else:
+        s["glove"] = bool(a.get("glove"))
+    return s
+
+
+def build_textcnn(args, train_df, eval_dfs, from_checkpoint=False):
     from src.models.textcnn import TextCNN, build_vocab, encode, load_glove
     vocab = build_vocab(train_df["text"], max_size=args.vocab_size)
-    if args.glove:
+    if from_checkpoint:  # the checkpoint contains the embeddings
+        emb = torch.zeros(len(vocab), 300)
+    elif args.glove:
         emb, found = load_glove(args.glove, vocab, dim=300)
         print(f"GloVe covers {found}/{len(vocab)} vocab words")
     else:
@@ -46,10 +72,11 @@ def build_textcnn(args, train_df, val_df, test_df):
 
     model = TextCNN(emb)
     fwd = lambda m, b: m(b[0])
-    return model, mk(train_df, True), mk(val_df, False), mk(test_df, False), fwd
+    tr_l = None if from_checkpoint else mk(train_df, True)
+    return model, tr_l, [mk(d, False) for d in eval_dfs], fwd
 
 
-def build_distilbert(args, train_df, val_df, test_df):
+def build_distilbert(args, train_df, eval_dfs, from_checkpoint=False):
     from transformers import AutoTokenizer
     from src.models.distilbert import DistilBertRater
     tok = AutoTokenizer.from_pretrained("distilbert-base-uncased")
@@ -71,7 +98,11 @@ def build_distilbert(args, train_df, val_df, test_df):
 
     model = DistilBertRater()
     fwd = lambda m, b: m(b[0], b[1])
-    return model, mk(train_df, True), mk(val_df, False), mk(test_df, False), fwd
+    tr_l = None if from_checkpoint else mk(train_df, True)
+    return model, tr_l, [mk(d, False) for d in eval_dfs], fwd
+
+
+BUILD = {"textcnn": build_textcnn, "distilbert": build_distilbert}
 
 
 @torch.no_grad()
@@ -86,14 +117,25 @@ def predict(model, loader, fwd, dev):
     return torch.cat(ys).numpy(), probs.argmax(-1), probs
 
 
+def save_test(run_dir, y, pred, probs) -> dict:
+    """Write test_preds.npz and return the entries for metrics.json."""
+    m = compute_metrics(y, pred)
+    print("TEST", m, flush=True)
+    np.savez_compressed(run_dir / "test_preds.npz", y_true=y, y_pred=pred, probs=probs.astype("float16"))
+    return {"n_test": len(y), "test": m}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=["textcnn", "distilbert"], required=True)
-    ap.add_argument("--loss", choices=["ce", "oll", "mll"], required=True)
+    ap.add_argument("--loss", choices=["ce", "wce", "oll", "mll"], required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--batch_size", type=int, default=None)
     ap.add_argument("--lr", type=float, default=None)
+    ap.add_argument("--weight_decay", type=float, default=0.01)
+    ap.add_argument("--patience", type=int, default=None,
+                    help="stop after this many epochs without a better validation Macro F1")
     ap.add_argument("--max_len", type=int, default=None)
     ap.add_argument("--vocab_size", type=int, default=50000)
     ap.add_argument("--alpha", type=float, default=1.0, help="OLL distance exponent")
@@ -101,6 +143,9 @@ def main():
     ap.add_argument("--glove", default=None)
     ap.add_argument("--limit", type=int, default=None, help="subsample the TRAIN set only")
     ap.add_argument("--eval_limit", type=int, default=None, help="subsample val/test (smoke tests only)")
+    ap.add_argument("--subset_seed", type=int, default=0,
+                    help="which reviews --limit picks; independent of --seed")
+    ap.add_argument("--test", action="store_true", help="also evaluate on test (not for tuning runs)")
     ap.add_argument("--data", default="data/processed")
     ap.add_argument("--out", default="results/runs", help="each run gets its own folder here")
     ap.add_argument("--force", action="store_true", help="re-run even if the run folder is already complete")
@@ -117,7 +162,12 @@ def main():
     run_dir = Path(args.out) / name
     metrics_path = run_dir / "metrics.json"
     if metrics_path.exists() and not args.force:
-        if json.loads(metrics_path.read_text()).get("status") == "complete":
+        old = json.loads(metrics_path.read_text())
+        if old.get("status") == "complete":
+            a, b = run_settings(old["args"]), run_settings(vars(args))
+            if a != b:
+                diff = {k: (a.get(k), b.get(k)) for k in b if a.get(k) != b.get(k)}
+                raise SystemExit(f"{run_dir} is complete but has other settings (saved, requested): {diff}")
             print(f"SKIP {name}: already complete ({metrics_path})")
             return
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -125,25 +175,30 @@ def main():
     set_seed(args.seed)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     lim_eval = args.eval_limit
-    tr = load_split("train", args.data, args.limit, args.seed)
-    va = load_split("val", args.data, lim_eval, args.seed)
-    te = load_split("test", args.data, lim_eval, args.seed)
+    tr = load_split("train", args.data, args.limit, args.subset_seed)
+    evals = [load_split("val", args.data, lim_eval, args.subset_seed)]
+    if args.test:
+        evals.append(load_split("test", args.data, lim_eval, args.subset_seed))
 
     meta = {
         "name": name, "args": vars(args), "started": time.strftime("%Y-%m-%d %H:%M:%S"),
         "torch": torch.__version__,
         "gpu": torch.cuda.get_device_name(0) if dev.type == "cuda" else None,
-        "n_train": len(tr), "n_val": len(va), "n_test": len(te),
+        "n_train": len(tr), "n_val": len(evals[0]),
     }
 
     def save_metrics(status, hist, extra=None):
         metrics_path.write_text(json.dumps({**meta, "status": status, "history": hist, **(extra or {})}, indent=2))
 
-    build = build_textcnn if args.model == "textcnn" else build_distilbert
-    model, tr_l, va_l, te_l, fwd = build(args, tr, va, te)
+    model, tr_l, ev_l, fwd = BUILD[args.model](args, tr, evals)
+    va_l = ev_l[0]
     model.to(dev)
-    crit = get_loss(args.loss, 5, args.alpha, args.lam).to(dev)
-    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr)
+    cw = balanced_weights(tr["label"].values) if args.loss == "wce" else None
+    if cw is not None:
+        meta["class_weights"] = cw.tolist()
+    crit = get_loss(args.loss, 5, args.alpha, args.lam, cw).to(dev)
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr,
+                            weight_decay=args.weight_decay)
     use_amp = args.model == "distilbert" and dev.type == "cuda"
     scaler = torch.amp.GradScaler(enabled=use_amp)
 
@@ -173,15 +228,17 @@ def main():
             np.savez_compressed(run_dir / "val_preds.npz", y_true=yv, y_pred=pv, probs=prv.astype("float16"))
             meta["best_epoch"] = ep + 1
         save_metrics("running", hist)                                   # survives a crash mid-run
+        if args.patience and ep + 1 - meta["best_epoch"] >= args.patience:
+            print(f"early stop: no better epoch since {meta['best_epoch']}", flush=True)
+            break
     train_time = time.time() - t0
 
-    model.load_state_dict(torch.load(run_dir / "model.pt", map_location=dev))
-    yt, pt, prt = predict(model, te_l, fwd, dev)
-    test_m = compute_metrics(yt, pt)
-    print("TEST", test_m, flush=True)
-    np.savez_compressed(run_dir / "test_preds.npz", y_true=yt, y_pred=pt, probs=prt.astype("float16"))
+    extra = {}
+    if args.test:
+        model.load_state_dict(torch.load(run_dir / "model.pt", map_location=dev, weights_only=True))
+        extra = save_test(run_dir, *predict(model, ev_l[1], fwd, dev))
     save_metrics("complete", hist, {
-        "test": test_m, "train_time_s": train_time, "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
+        **extra, "train_time_s": train_time, "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
         "peak_gpu_mem_gb": (torch.cuda.max_memory_allocated() / 1e9) if dev.type == "cuda" else None})
 
 

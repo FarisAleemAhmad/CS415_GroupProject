@@ -1,0 +1,51 @@
+# Numbers in the report text, checked by: python -m src.evaluation.check_report
+# T/D = TextCNN/DistilBERT. The functions are explained in src/evaluation/check_report.py.
+
+# Main results, TextCNN
+OLL lowers the MAE from <<v(T,CE,MAE):.3f>> to <<v(T,OLL,MAE):.3f>> and the large error rate from <<100*v(T,CE,LARGE):.1f>>\% to <<100*v(T,OLL,LARGE):.1f>>\%, and MLL gives <<v(T,MLL,MAE):.3f>> and <<100*v(T,MLL,LARGE):.1f>>\%
+it rises slightly from <<v(T,CE,F1):.3f>> to <<v(T,OLL,F1):.3f>> (OLL) and <<v(T,MLL,F1):.3f>> (MLL)
+lower accuracy for OLL (<<100*v(T,CE,ACC):.1f>>\% to <<100*v(T,OLL,ACC):.1f>>\%), while MLL stays close to cross entropy (<<100*v(T,MLL,ACC):.1f>>\%)
+
+# Main results, DistilBERT
+Cross entropy gives MAE <<v(D,CE,MAE):.3f>> and a large error rate of <<100*v(D,CE,LARGE):.1f>>\%
+OLL raises the MAE to <<v(D,OLL,MAE):.3f>> (<<rel(D,OLL,MAE):+.1f>>\%) and lowers the large error rate only to <<100*v(D,OLL,LARGE):.1f>>\% ($<<rel(D,OLL,LARGE):+.1f>>\%$)
+Macro F1 falls from <<v(D,CE,F1):.3f>> to <<v(D,OLL,F1):.3f>> and accuracy from <<100*v(D,CE,ACC):.1f>>\% to <<100*v(D,OLL,ACC):.1f>>\%
+(MAE <<v(D,MLL,MAE):.3f>>, large error rate <<100*v(D,MLL,LARGE):.1f>>\%, Macro F1 <<v(D,MLL,F1):.3f>>, accuracy <<100*v(D,MLL,ACC):.1f>>\%)
+
+# Architectures
+its Macro F1 is <<v(D,CE,F1):.3f>> against <<v(T,CE,F1):.3f>>, its MAE <<v(D,CE,MAE):.3f>> against <<v(T,CE,MAE):.3f>>, and its large error rate <<100*v(D,CE,LARGE):.1f>>\% against <<100*v(T,CE,LARGE):.1f>>\%
+large error rate of TextCNN falls by <<-rel(T,OLL,LARGE):.1f>>\% with OLL, whereas that of DistilBERT falls by <<-rel(D,OLL,LARGE):.1f>>\%
+
+# Baselines
+the majority predictor reaches <<100*base('majority',ACC):.1f>>\% accuracy but a Macro F1 of only <<base('majority',F1):.3f>>
+lowers the MAE from <<base('tfidf_unweighted',MAE):.3f>> to <<base('tfidf_balanced',MAE):.3f>> ($<<100*(base('tfidf_balanced',MAE)/base('tfidf_unweighted',MAE)-1):.1f>>\%$)
+the large error rate from <<100*base('tfidf_unweighted',LARGE):.1f>>\% to <<100*base('tfidf_balanced',LARGE):.1f>>\% ($<<100*(base('tfidf_balanced',LARGE)/base('tfidf_unweighted',LARGE)-1):.0f>>\%$)
+raises Macro F1 from <<base('tfidf_unweighted',F1):.3f>> to <<base('tfidf_balanced',F1):.3f>>
+(MAE <<base('tfidf_balanced',MAE):.3f>> against <<v(T,CE,MAE):.3f>>, large error rate <<100*base('tfidf_balanced',LARGE):.1f>>\% against <<100*v(T,CE,LARGE):.1f>>\%)
+higher Macro F1 (<<base('tfidf_balanced',F1):.3f>> against <<v(T,CE,F1):.3f>>)
+
+# Error analysis, TextCNN
+<<pred(T,CE,5):.0f>>\% of all test reviews are predicted as 5 stars
+It sends <<conf(T,CE,4,5):.0f>>\% of the true 4-star reviews, <<conf(T,CE,3,5):.0f>>\% of the 3-star reviews and <<conf(T,CE,1,5):.0f>>\% of the 1-star reviews to 5 stars
+<<conf(T,CE,2,1):.0f>>\% of the true 2-star reviews are predicted as 1 star, and only <<conf(T,CE,2,2):.0f>>\% are recognized
+It predicts 5 stars less often (<<pred(T,OLL,5):.0f>>\% of all reviews)
+1-star reviews predicted as 5 stars fall from <<conf(T,CE,1,5):.0f>>\% to <<conf(T,OLL,1,5):.0f>>\%, and 3-star reviews predicted as 5 stars from <<conf(T,CE,3,5):.0f>>\% to <<conf(T,OLL,3,5):.0f>>\%
+recall of the 2-star class rises from <<conf(T,CE,2,2):.0f>>\% to <<conf(T,OLL,2,2):.0f>>\% and that of the 4-star class from <<conf(T,CE,4,4):.0f>>\% to <<conf(T,OLL,4,4):.0f>>\%
+(1 star: <<conf(T,CE,1,1):.0f>>\% to <<conf(T,OLL,1,1):.0f>>\%; 5 stars: <<conf(T,CE,5,5):.0f>>\% to <<conf(T,OLL,5,5):.0f>>\%)
+OLL has more errors of exactly one star (<<off(T,OLL,1):.1f>>\% vs.\ <<off(T,CE,1):.1f>>\%) but fewer errors of three stars (<<off(T,OLL,3):.1f>>\% vs.\ <<off(T,CE,3):.1f>>\%) and four stars (<<off(T,OLL,4):.1f>>\% vs.\ <<off(T,CE,4):.1f>>\%)
+
+# Error analysis, DistilBERT
+The cross-entropy model predicts 5 stars for <<pred(D,CE,5):.1f>>\% of the test reviews (64\% are 5-star), much less than TextCNN (<<pred(T,CE,5):.0f>>\%)
+OLL reduces this share to <<pred(D,OLL,5):.1f>>\% and raises the recall of the 4-star class from <<conf(D,CE,4,4):.0f>>\% to <<conf(D,OLL,4,4):.0f>>\%
+lowers the recall of 1-star (<<conf(D,CE,1,1):.0f>>\% to <<conf(D,OLL,1,1):.0f>>\%), 2-star (<<conf(D,CE,2,2):.0f>>\% to <<conf(D,OLL,2,2):.0f>>\%) and 3-star (<<conf(D,CE,3,3):.0f>>\% to <<conf(D,OLL,3,3):.0f>>\%) reviews
+most one-star errors (<<off(D,OLL,1):.1f>>\% against <<off(D,CE,1):.1f>>\%) and the fewest errors of four stars (<<off(D,OLL,4):.1f>>\% against <<off(D,CE,4):.1f>>\%)
+
+# Success criteria
+For TextCNN, OLL reduces MAE by <<-rel(T,OLL,MAE):.1f>>\% and the large error rate by <<-rel(T,OLL,LARGE):.1f>>\% while Macro F1 changes by $<<d(T,OLL,F1):+.3f>>$; MLL reduces MAE by <<-rel(T,MLL,MAE):.1f>>\% and the large error rate by <<-rel(T,MLL,LARGE):.1f>>\% with a Macro F1 change of $<<d(T,MLL,F1):+.3f>>$
+For DistilBERT, OLL increases the MAE by <<rel(D,OLL,MAE):.1f>>\%, reduces the large error rate by <<-rel(D,OLL,LARGE):.1f>>\% and lowers Macro F1 by <<-d(D,OLL,F1):.3f>>
+MLL increases the MAE by <<rel(D,MLL,MAE):.1f>>\% and the large error rate by <<rel(D,MLL,LARGE):.1f>>\%, with a Macro F1 change of $<<d(D,MLL,F1):.4f>>$
+
+# Conclusion
+OLL lowers the MAE by <<-rel(T,OLL,MAE):.1f>>\% and the large error rate by <<-rel(T,OLL,LARGE):.1f>>\%, MLL by <<-rel(T,MLL,MAE):.1f>>\% and <<-rel(T,MLL,LARGE):.1f>>\%
+OLL raises the MAE from <<v(D,CE,MAE):.3f>> to <<v(D,OLL,MAE):.3f>> and lowers Macro F1 from <<v(D,CE,F1):.3f>> to <<v(D,OLL,F1):.3f>>
+large error rate (<<100*v(D,CE,LARGE):.1f>>\% to <<100*v(D,OLL,LARGE):.1f>>\%)

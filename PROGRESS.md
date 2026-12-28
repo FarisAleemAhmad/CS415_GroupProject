@@ -1,6 +1,33 @@
-# Project progress (updated 2026-11-22)
+# Project progress (updated 2026-12-28)
 
-## Status: progress report complete
+## Status: work on the final version
+
+The steps and rules are in `PLAN.md`. Code changes, analysis tools and all TextCNN runs (tuning and three seeds) are
+done. Left: DistilBERT tuning and seeds, test evaluation, error analysis, final report.
+
+### TextCNN after tuning (validation set, mean of seeds 0, 1, 2)
+
+| Loss | Chosen setting | Acc | Macro F1 | MAE | Large err. |
+|---|---|---|---|---|---|
+| CE | lr 5e-4, weight decay 0.01 | 0.745 | 0.515 | 0.384 | 0.077 |
+| CE, class-weighted | lr 5e-4, weight decay 0.01 | 0.693 | 0.539 | 0.421 | 0.070 |
+| OLL | lr 5e-4, alpha 1 | 0.727 | 0.521 | 0.369 | 0.064 |
+| MLL | lr 5e-4, lambda 0.25 | 0.735 | 0.534 | 0.365 | 0.064 |
+
+- These are validation numbers from the data used to choose the settings; the tuned models have not been evaluated on test.
+- Compared with CE, OLL lowers the MAE by 3.8% and large errors by 17.7%, MLL by 4.8% and 16.8%; Macro F1 does not drop.
+- Class weights alone give the best Macro F1 but a 9.8% higher MAE than CE, so they do not explain the MAE gain.
+- Predicting the median rating instead of the most likely one brings plain CE to MAE 0.364 and large errors 0.063, about
+  the same as MLL. The final report has to discuss this.
+- Every loss chose the lowest learning rate in the grid, so a lower one might be better.
+
+All trials: `results/tuning/trials_textcnn.csv`.
+
+---
+
+# Progress report (state of 2026-11-22)
+
+## Status then: progress report complete
 
 The progress report (IEEE double-column, 9 pages) is written and compiled in Overleaf. All six settings
 (TextCNN, DistilBERT x CE, OLL, MLL) have been run once with seed 0. No `\todo` markers remain.

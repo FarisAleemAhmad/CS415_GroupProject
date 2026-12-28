@@ -1,0 +1,49 @@
+{
+  "splits": {
+    "train": {
+      "reviews": 314504,
+      "products": 54104,
+      "labels": [
+        28490,
+        16596,
+        23767,
+        45008,
+        200643
+      ],
+      "sha256_rows": "40d3f22dc49b757a5300b505da896771c73d524cec444bfbdedcbc59330d40e2",
+      "sha256_products": "3ba00b6e04825b9d6be78f87f8ea5d876c8b67de90c369832ac42c6474eb87ef"
+    },
+    "val": {
+      "reviews": 39171,
+      "products": 6428,
+      "labels": [
+        3840,
+        2091,
+        3016,
+        5523,
+        24701
+      ],
+      "sha256_rows": "149af35ac5ff0c4df12fb047b62afda680009d9c5fa6d86b3aa60d898b0f1176",
+      "sha256_products": "578c5d385434afcc00600a5883fed81214ddca8a3f5451842dd7ef5cf3e6e56b"
+    },
+    "test": {
+      "reviews": 39460,
+      "products": 6962,
+      "labels": [
+        3876,
+        2088,
+        2941,
+        5442,
+        25113
+      ],
+      "sha256_rows": "2d9bfffdc48f48f7b684f0dc5d68104e16c23de49857adac9566294c2ac1d9a5",
+      "sha256_products": "aab809a5941b6925479db7d306df13ec3f9b46300acd844c56b6c4e07f4e9c13"
+    }
+  },
+  "subsets": {
+    "train_100000_subset_seed_0": {
+      "reviews": 100000,
+      "sha256_rows": "0ff338cb0bc5e80642f61eaf40e78e47a01802fe9fb729f3556acc21b3537d8d"
+    }
+  }
+}

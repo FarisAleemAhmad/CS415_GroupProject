@@ -1,15 +1,15 @@
-"""Build report tables and figures from results/runs/*.
+"""Build report tables and figures from the finished runs.
 
 Usage:
-    python -m src.evaluation.make_report_assets --tag _v2
+    python -m src.evaluation.make_report_assets --tag _v2                                # progress report
+    python -m src.evaluation.make_report_assets --selected results/tuning/selected.json  # final
 
 Outputs (missing runs are skipped, so it works on partial results):
     results/tables/main_results.tex          rows = model x loss; mean +- std if several seeds
-    results/figures/confusion_<model>.pdf    row-normalised confusion matrices (CE | OLL | MLL)
+    results/figures/confusion_<model>.pdf    row-normalised confusion matrices (one panel per loss)
     results/figures/error_distance_<model>.pdf   share of predictions off by 0..4 stars
 """
 import argparse
-import json
 from pathlib import Path
 
 import matplotlib
@@ -17,26 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-MODELS = [("textcnn", "TextCNN"), ("distilbert", "DistilBERT")]
-LOSSES = [("ce", "CE"), ("oll", "OLL"), ("mll", "MLL")]
-METRICS = ["accuracy", "macro_f1", "mae", "large_error_rate"]
-
-
-def load_runs(runs_dir, tag):
-    """{(model, loss): [run dict with metrics + predictions, ...]} for complete runs."""
-    out = {}
-    for m, _ in MODELS:
-        for l, _ in LOSSES:
-            for d in sorted(Path(runs_dir).glob(f"{m}_{l}_s*{tag}")):
-                mp = d / "metrics.json"
-                if not mp.exists():
-                    continue
-                meta = json.loads(mp.read_text())
-                if meta.get("status") != "complete" or not (d / "test_preds.npz").exists():
-                    continue
-                p = np.load(d / "test_preds.npz")
-                out.setdefault((m, l), []).append({"meta": meta, "y": p["y_true"], "p": p["y_pred"]})
-    return out
+from src.evaluation.runs import LOSSES, METRICS, MODELS, add_run_args, load_runs
 
 
 def fmt(vals, digits=3):
@@ -111,15 +92,14 @@ def error_distance_fig(runs, m, mname, out_path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", default="results/runs")
-    ap.add_argument("--tag", default="_v2")
+    add_run_args(ap)
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
     out = Path(args.out)
     (out / "tables").mkdir(parents=True, exist_ok=True)
     (out / "figures").mkdir(parents=True, exist_ok=True)
 
-    runs = load_runs(args.runs, args.tag)
+    runs = load_runs(args)
     print("complete runs:", {f"{m}/{l}": len(v) for (m, l), v in runs.items()})
     main_table(runs, out / "tables" / "main_results.tex")
     for m, mname in MODELS:
