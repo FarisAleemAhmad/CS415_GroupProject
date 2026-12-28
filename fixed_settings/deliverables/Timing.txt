@@ -1,0 +1,12 @@
+00:00   Efe      1. Predicting star ratings from product reviews (Efe)
+00:30   Efe      2. How far off was the prediction? (Efe)
+01:03   Efe      3. Almost two thirds of the reviews give five stars (Efe)
+01:35   Ege      4. What changes when we change the loss? (Ege)
+02:10   Ege      5. Does class weighting alone reduce error? (Ege)
+02:38   Faris    6. OLL lowers average error only for TextCNN (Faris)
+03:19   Faris    7. OLL reduces large errors for both models (Faris)
+03:48   Faris    8. How does DistilBERT handle low ratings? (Faris)
+04:26   Faris    9. Two reviews where the models disagree (Faris)
+04:58   Ege      10. Live prediction (Ege)
+05:38   Faris    11. Which losses meet the success criteria? (Faris)
+06:15   End

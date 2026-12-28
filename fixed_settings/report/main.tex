@@ -1,0 +1,133 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,graphicx,cite,url}
+\input{values}
+\begin{document}
+\title{Predicting Star Ratings from Product Reviews\\How Ordinal Losses Affect the Size of Errors}
+\author{\IEEEauthorblockN{Efe Han Kele\c{s}, Mehmet Ege A\c{s}an, Faris Aleem Ahmad}
+\IEEEauthorblockA{Computer Science and Engineering, Sabanc{\i} University, T\"urkiye\\CS415 \enspace Group 8 \enspace \reportstage}}
+\maketitle
+\begin{abstract}
+A model that predicts five stars for a one-star review makes a more serious mistake than a model that predicts two. We study whether penalizing distant predictions during training reduces these errors. We compare cross-entropy (CE), Ordinal Log Loss (OLL) and Multitask Log Loss (MLL) on TextCNN and DistilBERT. All models predict the most probable rating on the same 39,460 reviews of held-out products. \abstractresults{} \minorabstract{}
+\end{abstract}
+\section{Introduction}
+A customer can praise the flavor of a product and still give it two stars because the package arrived damaged. Predicting that rating from the review body requires identifying which part of the experience mattered most to the writer. Different customers may also give the same experience different ratings.
+
+We study five ordered labels. Accuracy counts a one-star and a four-star miss equally. Standard CE assigns the same loss to two distributions when both give the same probability to the correct class. For a rating prediction, the location of the remaining probability mass matters. A useful model should limit large errors without losing its ability to distinguish rare ratings.
+
+We ask three questions. First, within each architecture, does ordinal training reduce mean absolute error (MAE) and the rate of mistakes of at least two stars while preserving macro-F1? Second, how much of the improvement can class reweighting reproduce without using the order of the stars? Third, do overall results hold for one- and two-star reviews? We use a fixed decision rule and check for similar reviews across products.
+
+\section{Related Work}
+Pang and Lee~\cite{pang2005} used relationships between rating classes to infer sentiment on a scale. Kim's convolutional classifier~\cite{kim2014} detects local phrases and pools strong responses across a sentence. Fixed GloVe vectors~\cite{pennington2014} let us test this design without fitting a new embedding for every word. DistilBERT~\cite{sanh2019} provides a second setting in which fine-tuning changes how the encoder represents a word in context.
+
+Ordinal methods can change either the output representation or the training objective. Castagnos et al.~\cite{castagnos2022} penalize probability assigned to distant labels. Kasa et al.~\cite{kasa2024} combine this penalty with CE. Both losses preserve the five-way classifier, allowing a comparison with CE under the same prediction rule. Chen et al.~\cite{chen2021} discuss how conventional classification scores miss the severity of errors. Baccianella et al.~\cite{baccianella2009} highlight the role of class imbalance in ordinal evaluation. We therefore report distances alongside macro-F1 and error rates conditional on the true rating.
+
+\section{Proposed Approach}
+\subsection{Data and separation by product}
+We use the Amazon Fine Food Reviews archive~\cite{amazonfinefoods}. We strip HTML tags, normalize whitespace and retain the first instance of each identical cleaned review. All 568,454 records pass the missing-text and valid-rating checks. Removing 175,319 repetitions leaves 393,135 reviews. The first-occurrence rule does not resolve disagreement between authors who wrote identical text but chose different scores.
+
+We shuffle product IDs with seed 42 and assign whole products to the three partitions, targeting 80/10/10 by review count. No product ID or identical cleaned text crosses partitions. We retain product IDs only for grouping. The share of five-star reviews differs by less than one percentage point across partitions (Table~\ref{tab:data}).
+\begin{table}[t]
+\centering\caption{Product split and true rating shares (\%).}\label{tab:data}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}\toprule
+Split&Reviews&Products&1&2&3&4&5\\\midrule
+Train&314,504&54,104&9.06&5.28&7.56&14.31&63.80\\
+Valid.&39,171&6,428&9.80&5.34&7.70&14.10&63.06\\
+Test&39,460&6,962&9.82&5.29&7.45&13.79&63.64\\\bottomrule
+\end{tabular}
+\end{table}
+
+To check for near duplicates, we decode HTML entities, fold case and extract word tokens. Each review becomes a set of consecutive five-word sequences. For shorter reviews we use the full token sequence. We flag a review if its maximum Jaccard similarity to a training review reaches 0.85. We compare sets exactly after filtering candidates by prefix and length. We find 136 validation and 133 test matches. This check detects copied wording but can miss paraphrases. We keep the original test set for the main evaluation and repeat scoring after excluding flagged test rows.
+
+\subsection{Encoders and prediction}
+TextCNN uses the 50,000 most frequent training tokens with at least two occurrences, plus padding and unknown tokens. Its frozen 300-dimensional GloVe matrix covers 42,312 vocabulary entries. We initialize the other word vectors randomly and use zeros for padding. Convolution widths 3, 4 and 5 each produce 100 ReLU features. Max pooling over time and dropout of 0.5 precede a five-output linear layer.
+
+We fine-tune the uncased DistilBERT encoder and a five-output head on the first token representation with dropout of 0.1. Inputs contain at most 256 tokens under each model's tokenizer. Both models map logits to probabilities $p_1,\ldots,p_5$. For every objective, the output is $\hat y=\arg\max_k p_k$. Switching to a rounded expected rating would change distances even if the model weights stayed fixed.
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{workflow.pdf}
+\caption{Each review takes one encoder path. We vary the training loss within each path and keep the decision rule fixed.}
+\end{figure}
+
+\subsection{Training losses}
+For a true rating $y\in\{1,\ldots,5\}$ we minimize one of
+\begin{align}
+L_{\rm CE}&=-\log p_y,\\
+L_{\rm OLL}&=-\sum_{k\ne y}|k-y|^\alpha\log(1-p_k),\\
+L_{\rm MLL}&=\lambda L_{\rm CE}+(1-\lambda)L_{\rm OLL}.
+\end{align}
+We fix $\alpha=1$ and $\lambda=0.5$ before replication. With $y=1$, moving probability mass from class 2 to class 5 while holding $p_y$ fixed leaves CE unchanged. For equal wrong-class probability, the class-5 term in OLL carries four times the weight of the class-2 term. MLL adds direct pressure to increase $p_y$.
+
+\section{Results and Discussion}
+\subsection{Experimental protocol}
+We used AdamW for both encoders. TextCNN trained for six epochs on 314,504 reviews (batch 64, learning rate $10^{-3}$). DistilBERT trained for two epochs on a fixed 100,000-review sample (seed 0, batch 32, learning rate $3\times10^{-5}$). We kept settings from the progress report, selected checkpoints by validation macro-F1 and scored each once on the test set.
+
+\runprotocol{} \controlprotocol{} \runtimes{}
+\begin{table*}[t]
+\centering\caption{Performance on 39,460 test reviews. Accuracy and large error rate (LER) are percentages. MAE is in stars. We report mean and sample standard deviation for repeated fits and individual scores for single runs.}\label{tab:main}
+\small\setlength{\tabcolsep}{7pt}
+\begin{tabular}{llcrrrr}\toprule
+Model&Objective&Runs&Accuracy $\uparrow$&Macro-F1 $\uparrow$&MAE $\downarrow$&LER $\downarrow$\\\midrule
+\input{mainrows}
+\end{tabular}
+\end{table*}
+\subsection{Measures and decision criteria}
+We compute accuracy, the unweighted mean of the five class F1 scores, $\mathrm{MAE}=N^{-1}\sum_i|\hat y_i-y_i|$, and $\mathrm{LER}=N^{-1}\sum_i\mathbf{1}(|\hat y_i-y_i|\geq 2)$. Relative to CE within the same architecture, the proposal requires at least a 3\% relative drop in MAE and a 5\% relative drop in LER, with a macro-F1 decrease of at most 0.01. At least one ordinal loss on one architecture must meet all three thresholds on the three-seed means. We compute changes before rounding.
+
+\subsection{Do ordinal losses reduce error severity?}
+\primaryresults{}
+\begin{table}[t]
+\centering\caption{Changes from CE. MAE and LER show relative changes in percent. F1 shows absolute change. Decisions use three seeds per loss.}\label{tab:deltas}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrl}\toprule
+Model&Loss&MAE&LER&F1&Criteria\\\midrule
+\input{deltas}
+\end{tabular}
+\end{table}
+
+For 2,000 paired bootstrap draws, we sampled 6,962 test products with replacement, retaining all reviews for each sampled product. We averaged paired differences over seeds and then over the sampled reviews. The central 95\% intervals for MAE (OLL minus CE) were \intervals{} These intervals describe product sampling for fixed models.
+
+\subsection{How much does class imbalance explain?}
+Always predicting five stars gives 63.64\% accuracy but only 0.156 macro-F1. We fitted one-vs-rest logistic regression with up to 60,000 TF-IDF word unigrams and bigrams, sublinear term frequency and a minimum document frequency of three. Inverse-frequency weighting raised macro-F1 from 0.450 to 0.528 and lowered MAE from 0.456 to 0.408 without using rating order.
+
+\controlresults{}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.93\textwidth]{confusion.pdf}
+\caption{Test predictions conditional on the true rating. Each row sums to 100\% before rounding. We average row percentages over the same seeds as Table~\ref{tab:main}.}\label{fig:cm}
+\end{figure*}
+\begin{figure*}[t]
+\centering\includegraphics[width=.95\textwidth]{errors.pdf}
+\caption{Share of all test reviews at each nonzero absolute error. A move from two stars off to one reduces LER but still counts as an incorrect prediction.}\label{fig:err}
+\end{figure*}
+\subsection{Do low ratings benefit?}
+We measured recall and LER within the 3,876 one-star and 2,088 two-star reviews, and the overall frequency of five-star predictions.
+\begin{table}[t]
+\centering\caption{Conditional performance and the overall share of five-star predictions. All values are percentages.}\label{tab:rare}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrrr}\toprule
+&&\multicolumn{2}{c}{Recall}&\multicolumn{2}{c}{LER}&Predicted\\
+Model&Loss&1 star&2 stars&1 star&2 stars&5 stars\\\midrule
+\input{rare}
+\end{tabular}
+\end{table}
+
+\minorresults{} \controlrare{}
+
+Figs.~\ref{fig:cm} and~\ref{fig:err} show where errors moved. \interpretation{}
+\subsection{Cases where the loss helps or hurts}
+Two contrasting TextCNN predictions from seed 0 illustrate why an average can hide important failures. A one-star review says ``all the chocolate and everything was expired !! this was a gift for my brother, and he did not eat any of it!'' CE predicts five stars. Both ordinal models predict one.
+
+A five-star review says ``The customer service was beyond compare. I would gladly do business with this company again.'' CE and MLL predict five, whereas OLL predicts one. The explicit intent to buy again did not prevent this reversal.
+
+\subsection{Robustness and limitations}
+Excluding the 133 flagged reviews leaves 39,327 test reviews. \robustresults{} This analysis changes evaluation only. It cannot remove any influence of similar training examples on fitted weights. We also cannot separate the effect of pretraining from model capacity or data budget across architectures. The high proportion of five-star ratings limits how far these results transfer to a balanced dataset.
+
+\section{Conclusion}
+\conclusiontext{} \takeaway{} Future work could tune $\alpha$ and $\lambda$ on fresh validation products under equal budgets and test transfer to another category.
+
+\appendix[Individual Contributions]
+All three members worked on every stage and helped one another with implementation, experiments, interpretation and writing. Efe Han Kele\c{s} led data preparation, TF-IDF baselines and the audit of similar reviews. Mehmet Ege A\c{s}an led the replication package, training controls and demo. Faris Aleem Ahmad led the initial six neural runs, error analysis and integration of the progress report.
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CS415 | Review rating demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;color:#17272f;font-family:Arial,sans-serif}main{max-width:1140px;width:90%;margin:4vh auto}small{display:block;font-size:18px;color:#006d64;font-weight:600}h1{margin:13px 0 8px;font-size:42px}p{margin:0 0 25px;color:#4d5e69;font-size:20px}form{display:flex;gap:15px}textarea,button{font:inherit;font-size:22px;border-radius:6px}textarea{padding:15px;border:1.5px solid #789196;flex:1;min-width:0;resize:none;line-height:1.35}button{background:#006d64;color:white;border:0;padding:12px 22px;font-weight:bold;cursor:pointer}button[type=submit]:hover{background:#004942}button:focus,textarea:focus{outline:3px solid #9ddad0}button:disabled{opacity:.7}.ex{margin:13px 0 20px;color:#53656c}.ex button{padding:6px 14px;background:white;color:#006d64;font-size:17px;text-decoration:underline;text-underline-offset:4px}
+.row{display:grid;grid-template-columns:1.4fr repeat(5,1fr);gap:22px;align-items:center;padding:19px 0;border-bottom:1px solid #d6e1e2;font-size:22px}.hdr{font-size:18px;color:#4d5e69;padding:10px 0}.num{font-variant-numeric:tabular-nums;display:block;margin-bottom:9px}.track{height:10px;background:#edf1f2}.track div{height:100%;background:#8497a3}.best{font-weight:bold;color:#006d64}.best .track div{background:#006d64}.which{font-size:17px;color:#4d5e69;display:block;margin-bottom:4px}.out{font-size:24px;font-weight:bold}
+@media(max-width:740px){.row{font-size:14px;gap:6px}.out{font-size:16px}form{flex-direction:column}h1{font-size:32px}textarea{width:100%}button{font-size:18px}}
+</style>
+<main><small>CS415 &nbsp; Group 8</small><h1>What rating would you give this review?</h1><p>TextCNN selects the star rating with the highest probability. Each row uses a different training loss.</p>
+<form><textarea required maxlength="4000" rows="2" aria-label="Review" placeholder="Enter a product review in English"></textarea><button type="submit">Predict rating</button></form>
+<div class="ex">Try an example <button id="a">Coffee</button><button id="b">Torn package</button><button id="c">Stale chocolate</button></div>
+<section aria-live="polite"></section></main>
+<script>
+const field=document.querySelector('textarea'),out=document.querySelector('section'),submit=document.querySelector('form button');
+const examples=['The coffee tastes great and I order it every week.','The coffee tastes great but the bag arrived torn.','This chocolate was stale and tasted awful. I could not eat it.'];
+function clearResults(){out.innerHTML=''}
+field.oninput=clearResults;
+for (const [i,id] of ['a','b','c'].entries())document.getElementById(id).onclick=()=>{field.value=examples[i];clearResults()};
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();const text=field.value;if(!text.trim())return;submit.disabled=true;
+ try{const req=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+ if(!req.ok)throw Error();const results=await req.json();if(text!==field.value)return;
+ out.innerHTML='<div class="row hdr"><div>Prediction</div><div>1 star</div><div>2 stars</div><div>3 stars</div><div>4 stars</div><div>5 stars</div></div>';
+ for(const [name,p] of Object.entries(results)){const k=p.indexOf(Math.max(...p));let row='<div class="row result"><div><span class="which">'+name+' &nbsp; Seed 1</span><span class="out">'+(k+1)+' star'+(k===0?'':'s')+'</span></div>';
+ p.forEach((v,i)=>row+='<div class="'+(i===k?'best':'')+'"><span class="num">'+(100*v).toFixed(1)+'%</span><div class="track"><div style="width:'+100*v+'%"></div></div></div>');
+ out.insertAdjacentHTML('beforeend',row+'</div>');}
+ }catch{out.textContent='Reopen Demo.command to restart local inference.'}finally{submit.disabled=false}
+};
+</script></html>

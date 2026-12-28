@@ -1,0 +1,38 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CS415 Sunum kaydı</title><style>
+body{max-width:1300px;margin:30px auto;padding:0 4%;font:17px/1.45 Arial,sans-serif;color:#17272f}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}main{display:grid;grid-template-columns:58% 1fr;gap:3%;margin:26px 0}img{width:100%;border:1px solid #d7e0e4}h1{font-size:29px;margin:0}h2{font-size:21px;margin:0 0 16px}small{color:#4d5e69;font-size:15px}p{font-size:19px}button,select,label{display:inline-block;font:inherit;border:1px solid #becbcf;background:white;color:#25343a;padding:10px 14px;border-radius:5px;cursor:pointer}button.primary{background:#006d64;color:white;border-color:#006d64}button:disabled{opacity:.45;cursor:default}#message{font-weight:bold;color:#006d64}#timer{font-variant-numeric:tabular-nums}audio{display:block;margin-top:14px}select{max-width:100%}nav{margin:25px 0}footer{border-top:1px solid #d7e0e4;padding-top:20px}#file{max-width:300px} @media(max-width:900px){main{display:block}h2{margin-top:20px}}
+</style>
+<header><h1>CS415 sunum kaydı</h1><strong id="progress"></strong></header>
+<small>Ses bu Mac’te kalır. Mikrofon yalnızca “Kayda başla” ile açılır. Kaydetmeden önce kaydı dinleyebilirsiniz.</small>
+<nav><select id="sel" aria-label="Slayt"></select><button id="next">Sonraki slayt</button></nav>
+<main><div><img id="slide" alt="Slayt önizlemesi"><small id="demo"></small></div>
+<div><h2 id="title"></h2><p lang="en" id="copy"></p><span id="timer"></span></div></main>
+<footer><div><button class="primary" id="record">Kayda başla</button> <button id="save" disabled>Kaydı sakla</button></div>
+<div>Ses dosyası seç <input type="file" id="file" accept=".wav,.mp3,.webm,.m4a,.mp4,.mov,.ogg,.aac"></div>
+<button id="assemble" disabled>Videoyu oluştur</button></footer>
+<audio controls id="play" hidden></audio><p role="status" id="message"></p>
+<script>
+const el=id=>document.getElementById(id), sel=el('sel'), msg=s=>el('message').textContent=s;
+let data,i=0,blob,ext,mic,timer,rec,source;
+const controls=t=>{for(const id of ['sel','next','file','assemble'])el(id).disabled=t;el('assemble').disabled=t||data.some(d=>!d.saved||d.outdated)};
+const setAudio=(b,e)=>{blob=b;ext=e;if(source)URL.revokeObjectURL(source);source=URL.createObjectURL(b);el('play').src=source;el('save').disabled=false;msg('Önizlemeyi dinleyip kaydı saklayın.')};
+function show(){
+ const d=data[i];sel.selectedIndex=i;el('slide').src='/slide/'+(i+1);el('title').textContent=d.title;el('copy').textContent=d.text;el('file').value='';
+ el('demo').textContent=i===9?'Bu bölümde videoya yerel modelin iki gerçek tahmini otomatik eklenir. Yaklaşık 40 saniye ayırın.':'';
+ el('timer').textContent='';el('play').removeAttribute('src');el('save').disabled=true;blob=null;
+ msg(d.outdated?'Metin değişti. Bu slaytı tekrar kaydedin.':d.saved?'Bu slaytın kaydı mevcut.':'');controls(false);
+}
+async function load(){data=await (await fetch('/script')).json();sel.replaceChildren(...data.map((v,k)=>new Option((v.saved&&!v.outdated?'✓ ':'')+v.title,k)));el('progress').textContent=data.filter(d=>d.saved&&!d.outdated).length+' / 11 slayt';show()}
+sel.onchange=()=>{i=sel.selectedIndex;show()};el('next').onclick=()=>{i=(i+1)%data.length;show()};
+el('file').onchange=e=>{const f=e.target.files[0];if(f)setAudio(f,f.name.split('.').pop().toLowerCase())};
+el('record').onclick=async()=>{
+ if(rec&&rec.state==='recording'){rec.stop();return}
+ try{controls(true);el('save').disabled=true;mic=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(mic);const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=()=>{clearInterval(timer);mic.getTracks().forEach(t=>t.stop());el('record').textContent='Kayda başla';setAudio(new Blob(chunks,{type:rec.mimeType}),rec.mimeType.includes('mp4')?'m4a':'webm');controls(false)};
+ const start=Date.now();rec.start();el('record').textContent='Kaydı durdur';msg('Ses kaydı sürüyor.');timer=setInterval(()=>{const seconds=(Date.now()-start)/1000;el('timer').textContent=seconds.toFixed(1)+' sn';if(seconds>170)rec.stop()},200);
+ }catch(e){if(mic)mic.getTracks().forEach(t=>t.stop());controls(false);msg('Mikrofon açılamadı. Tarayıcı iznini kontrol edin veya ses dosyası seçin.')}
+};
+el('save').onclick=async()=>{const resp=await fetch('/save/'+(i+1)+'/'+ext,{method:'POST',headers:{'X-Script':data[i].signed},body:blob});const r=await resp.json();if(resp.ok)await load();msg(r.message)};
+el('assemble').onclick=async()=>{controls(true);el('record').disabled=true;msg('Video oluşturuluyor…');try{msg((await (await fetch('/assemble',{method:'POST'})).json()).message)}finally{el('record').disabled=false;controls(false)}};
+load()
+</script></html>

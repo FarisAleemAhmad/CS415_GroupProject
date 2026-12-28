@@ -5,6 +5,14 @@ for TextCNN and DistilBERT on Amazon Fine Food Reviews (1-5 star prediction).
 
 Authors: Efe Han Keleş, Ege Aşan, Faris Aleem Ahmad (Sabancı University).
 
+## Fixed-setting replication
+
+[Review the three-seed comparison](fixed_settings/README.md) · [Report](fixed_settings/deliverables/CS415_Report.pdf) · [Slides](fixed_settings/deliverables/CS415_Presentation.pptx) · [Demo](fixed_settings/deliverables/Demo.mp4)
+
+This study repeats the progress-report settings and adds class-weighted CE controls.
+It reuses the six original runs and adds 18 Apple Silicon runs. The tuning pipeline
+and selected configurations described below remain separate.
+
 ## Layout
 
 ```

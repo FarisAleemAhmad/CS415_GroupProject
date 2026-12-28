@@ -1,0 +1,14 @@
+torch==2.13.0
+numpy==2.4.3
+pandas==3.0.2
+scipy==1.18.1
+scikit-learn==1.8.0
+matplotlib==3.10.8
+transformers==4.49.0
+safetensors==0.8.0
+tokenizers==0.21.0
+huggingface-hub==0.34.4
+PyMuPDF==1.27.2.3
+openpyxl==3.1.5
+Pillow==12.1.1
+imageio-ffmpeg==0.8.2
