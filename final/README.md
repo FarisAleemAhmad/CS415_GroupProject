@@ -2,7 +2,8 @@
 
 | Folder or file | Content |
 |---|---|
-| `overleaf_report.zip` | Final report, ready to upload to Overleaf (New Project > Upload Project, main file `main.tex`, pdfLaTeX) |
+| `final_report.pdf` | Final report |
+| `overleaf_report.zip` | LaTeX source of the report, ready to upload to Overleaf (New Project > Upload Project, main file `main.tex`, pdfLaTeX) |
 | `report/` | The same report as separate files; `claims.txt` lists the numbers that are checked automatically |
 | `slides/` | Presentation (PowerPoint and PDF), speaker script and demo video |
 | `code/` | All code, tuning settings, metrics and saved predictions; start with its `README.md` |

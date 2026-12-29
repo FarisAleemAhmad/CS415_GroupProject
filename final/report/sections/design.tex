@@ -32,7 +32,7 @@ Fine-tuning is expensive: one epoch on 100{,}000 reviews took 20--30 minutes on 
 
 \subsection{Loss Functions}
 \label{sec:losses}
-Let $z\in\mathbb{R}^5$ be the model output for a review with true label $y\in\{0,\dots,4\}$, and let $\hat{p}=\mathrm{softmax}(z)$. All three losses use the same softmax output, so the models differ only in the training objective.
+Let $z\in\mathbb{R}^5$ be the model output for a review with true label $y\in\{0,\dots,4\}$, and let $\hat{p}=\mathrm{softmax}(z)$. All losses use the same softmax output, so the models differ only in the training objective.
 
 \subsubsection{Cross entropy (CE)}
 \begin{equation}
@@ -61,9 +61,9 @@ All losses were implemented from these formulas and checked on hand-made logits:
 \label{sec:metrics}
 Let $y_i$ and $\hat{y}_i$ be the true and predicted ratings of review $i$ in the test set of size $N$, and let the predicted rating be the class with the highest probability, unless we say otherwise. We report
 \begin{align}
-\text{Accuracy} &= \tfrac{1}{N}\textstyle\sum_i \mathbb{1}[\hat{y}_i=y_i],\\
+\text{Accuracy} &= \tfrac{1}{N}\textstyle\sum_i \mathbf{1}[\hat{y}_i=y_i],\\
 \text{MAE} &= \tfrac{1}{N}\textstyle\sum_i |\hat{y}_i-y_i|,\\
-\text{Large error rate} &= \tfrac{1}{N}\textstyle\sum_i \mathbb{1}[\,|\hat{y}_i-y_i|\ge 2\,],
+\text{Large error rate} &= \tfrac{1}{N}\textstyle\sum_i \mathbf{1}[\,|\hat{y}_i-y_i|\ge 2\,],
 \end{align}
 and Macro F1, the unweighted mean of the five per-class F1 scores. Accuracy measures exact classification. Macro F1 gives equal weight to rare and frequent ratings, which is needed because about 64\% of the reviews are 5-star. MAE and the large error rate measure how far the errors are, in line with the recommendation of the ordinal-evaluation literature~\cite{gaudette2009,chen2021}. We also compare the training times on the same hardware.
 

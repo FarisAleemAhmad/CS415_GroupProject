@@ -78,7 +78,8 @@ DistilBERT: 4 trials per loss. The entries marked * were already run for the pro
 - [x] Wang & Manning (2012) and Gutierrez et al. (2016) in related work
 - [x] Limitation about identical reviews with conflicting ratings
 - [x] Final report text and slides in `final/`
-- [ ] Compile the report in Overleaf and review it as a group
+- [x] Compile the report in Overleaf (`final/final_report.pdf`)
+- [ ] Review it as a group
 
 Optional, only if time is left: one other product category (All Beauty), without retraining.
 

@@ -2,8 +2,8 @@
 
 ## Status: work on the final version
 
-All experiments are done; the final report and slides are in `final/`. Left: compile the report in Overleaf and
-review it as a group. The final results combine two experiments:
+All experiments are done; the final report and slides are in `final/`. Left: review the
+report (`final/final_report.pdf`) as a group. The final results combine two experiments:
 - **Fixed settings, three seeds, both models** (Efe's `fixed_settings/` plus the six progress report runs).
 - **Tuned TextCNN, three seeds** (below). DistilBERT was not tuned, to avoid about 17 more hours of training.
 

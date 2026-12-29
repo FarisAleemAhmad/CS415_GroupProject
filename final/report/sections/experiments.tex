@@ -40,9 +40,9 @@ Table~\ref{tab:main} shows the results of the 24 fixed-settings runs together wi
 \input{tables/criteria}
 \end{table*}
 
-\paragraph{TextCNN.} Both ordinal losses reduce the distance-based errors. OLL lowers the MAE from 0.396 to 0.374 and the large error rate from 8.30\% to 6.81\%; MLL reaches 0.380 and 7.55\%. Macro F1 does not drop. OLL loses 1.7 percentage points of accuracy, while MLL keeps almost all of it (74.44\% against 74.55\%). Both meet all three success criteria (Table~\ref{tab:criteria}).
+\paragraph{TextCNN} Both ordinal losses reduce the distance-based errors. OLL lowers the MAE from 0.396 to 0.374 and the large error rate from 8.30\% to 6.81\%; MLL reaches 0.380 and 7.55\%. Macro F1 does not drop. OLL loses 1.7 percentage points of accuracy, while MLL keeps almost all of it (74.44\% against 74.55\%). Both meet all three success criteria (Table~\ref{tab:criteria}).
 
-\paragraph{DistilBERT.} DistilBERT is better than TextCNN on every metric with CE, OLL and MLL, although it saw less than a third of the training reviews. The ordinal losses help it much less. OLL lowers the large error rate from 5.31\% to 4.98\%, but the MAE stays the same (0.311 against 0.313) and the interval of its change includes zero. MLL is close to CE on all metrics. Neither loss meets the criteria. OLL trades large errors for small ones here: errors of exactly one star rise from 17.5\% to 19.2\% (Fig.~\ref{fig:errors}), which cancels the gain in MAE.
+\paragraph{DistilBERT} DistilBERT is better than TextCNN on every metric with CE, OLL and MLL, although it saw less than a third of the training reviews. The ordinal losses help it much less. OLL lowers the large error rate from 5.31\% to 4.98\%, but the MAE stays the same (0.311 against 0.313) and the interval of its change includes zero. MLL is close to CE on all metrics. Neither loss meets the criteria. OLL trades large errors for small ones here: errors of exactly one star rise from 17.5\% to 19.2\% (Fig.~\ref{fig:errors}), which cancels the gain in MAE.
 
 \begin{figure*}[t]
 \centering
@@ -80,7 +80,7 @@ All results so far predict the most likely rating. If the goal is a low absolute
 \input{tables/median}
 \end{table}
 
-Table~\ref{tab:median} shows that the median helps the CE models the most. Tuned TextCNN with CE goes from an MAE of 0.375 to 0.359 and from 7.45\% to 6.17\% large errors, about the same as tuned OLL and MLL with the usual rule. The price is similar too: its accuracy falls from 75.05\% to 73.26\%. The ordinal losses gain little or nothing in MAE from the median. For DistilBERT, CE with the median gives the lowest MAE of all our models (0.304). A likely explanation is that CE already learns useful probabilities, but picking the most likely rating does not use the order of the ratings. An ordinal loss moves this information into the training. If only the MAE and the large error rate matter, changing the prediction rule is the cheaper way to get most of the benefit.
+Table~\ref{tab:median} shows that the median helps the CE models the most. Tuned TextCNN with CE goes from an MAE of 0.375 to 0.359 and from 7.45\% to 6.17\% large errors, about the same as tuned OLL and MLL with the usual rule. The price is similar too: its accuracy falls from 75.05\% to 73.26\%. OLL gains nothing in MAE from the median, and MLL gains less than CE. For DistilBERT, CE with the median gives the lowest MAE of all our models (0.304). A likely explanation is that CE already learns useful probabilities, but picking the most likely rating does not use the order of the ratings. An ordinal loss moves this information into the training. If only the MAE and the large error rate matter, changing the prediction rule is the cheaper way to get most of the benefit.
 
 \subsection{Error Analysis}
 \label{sec:errors}
@@ -92,7 +92,7 @@ Table~\ref{tab:median} shows that the median helps the CE models the most. Tuned
 \label{fig:confusion}
 \end{figure*}
 
-\paragraph{Where the errors move.} Figure~\ref{fig:confusion} shows that CE sends many reviews to the majority class: TextCNN predicts 5 stars for 76.3\% of the test reviews, although only 63.6\% have 5 stars. With OLL this falls to 70.3\%. Errors of four stars drop from 2.1\% to 1.0\% of all reviews for TextCNN and from 1.1\% to 0.6\% for DistilBERT, while errors of one star become more common.
+\paragraph{Where the errors move} Figure~\ref{fig:confusion} shows that CE sends many reviews to the majority class: TextCNN predicts 5 stars for 76.3\% of the test reviews, although only 63.6\% have 5 stars. With OLL this falls to 70.3\%. Errors of four stars drop from 2.1\% to 1.0\% of all reviews for TextCNN and from 1.1\% to 0.6\% for DistilBERT, while errors of one star become more common.
 
 \begin{table}[t]
 \caption{Low ratings with fixed settings, in percent: recall (R) and large error rate (LE) of 1-star and 2-star reviews, and the share of all reviews predicted as 5 stars.}
@@ -103,9 +103,9 @@ Table~\ref{tab:median} shows that the median helps the CE models the most. Tuned
 \input{tables/low_ratings}
 \end{table}
 
-\paragraph{Low ratings.} Unhappy customers are the ones a shop would least like to miss, so we look at them separately (Table~\ref{tab:low}). For TextCNN, OLL finds more of the 2-star reviews (recall 38.1\% against 21.9\%) but fewer of the 1-star reviews (56.7\% against 69.7\%), because it moves predictions away from the ends of the scale. For DistilBERT, OLL makes slightly \emph{more} large errors on 1-star reviews (14.9\% against 13.9\%) and on 2-star reviews (9.8\% against 9.2\%), even though it makes fewer overall. WCE has the fewest large errors on both low ratings, but it pays for this on the far more common 5-star reviews. So an overall gain does not mean that every group of reviews gains.
+\paragraph{Low ratings} Unhappy customers are the ones a shop would least like to miss, so we look at them separately (Table~\ref{tab:low}). For TextCNN, OLL finds more of the 2-star reviews (recall 38.1\% against 21.9\%) but fewer of the 1-star reviews (56.7\% against 69.7\%), because it moves predictions away from the ends of the scale. For DistilBERT, OLL makes slightly \emph{more} large errors on 1-star reviews (14.9\% against 13.9\%) and on 2-star reviews (9.8\% against 9.2\%), even though it makes fewer overall. WCE has the fewest large errors on both low ratings, but it pays for this on the far more common 5-star reviews. So an overall gain does not mean that every group of reviews gains.
 
-\paragraph{Types of reviews.} Table~\ref{tab:slices} groups the test reviews by length and by simple word patterns. Long reviews are harder than short ones for both models. Reviews with a contrast word (``but'', ``however'', ``although'', ``though''), which often mix praise and complaints, are also harder than average: the MAE of TextCNN with CE is 0.502 on them against 0.396 on all reviews. For TextCNN, OLL reduces large errors in every group. Its MAE gain is largest for short reviews and almost disappears for reviews of more than 150 words. The groups overlap and the word lists are simple, so this is only a rough picture.
+\paragraph{Types of reviews} Table~\ref{tab:slices} groups the test reviews by length and by simple word patterns. Long reviews are harder than short ones for both models. Reviews with a contrast word (``but'', ``however'', ``although'', ``though''), which often mix praise and complaints, are also harder than average: the MAE of TextCNN with CE is 0.502 on them against 0.396 on all reviews. For TextCNN, OLL reduces large errors in every group. Its MAE gain is largest for short reviews and almost disappears for reviews of more than 150 words. The groups overlap and the word lists are simple, so this is only a rough picture.
 
 \begin{table*}[t]
 \caption{Errors for different types of test reviews with fixed settings (mean over three seeds).}
@@ -115,7 +115,7 @@ Table~\ref{tab:median} shows that the median helps the CE models the most. Tuned
 \input{tables/slices}
 \end{table*}
 
-\paragraph{Examples.} Table~\ref{tab:examples} shows reviews on which the TextCNN models of seed 0 disagree. In the first four, a review with mixed opinions gets 5 stars from CE and a closer rating from OLL. The last two show the opposite, where OLL is far too low on a review that is positive overall.
+\paragraph{Examples} Table~\ref{tab:examples} shows reviews on which the TextCNN models of seed 0 disagree. In the first four, a review with mixed opinions gets 5 stars from CE and a closer rating from OLL. The last two show the opposite, where OLL is far too low on a review that is positive overall.
 
 \begin{table*}[t]
 \caption{Test reviews with different TextCNN predictions (seed 0, fixed settings; T: true rating).}
